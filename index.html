@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Vánoční strop</title>
+<link rel="stylesheet" href="css/styl.css">
+</head>
+<body>
+<canvas id="platno"></canvas>
+
+<div id="panel">
+  <form id="formular">
+    <input id="url" type="url" placeholder="Odkaz na YouTube playlist nebo video" autocomplete="off">
+    <button type="submit">Přehrát</button>
+  </form>
+  <div class="radek">
+    <span class="popis">Rytmus z:</span>
+    <button type="button" data-zdroj="mic">Mikrofon</button>
+    <button type="button" data-zdroj="tab">Zvuk záložky</button>
+    <button type="button" data-zdroj="demo" class="aktivni">Demo</button>
+  </div>
+  <div class="radek">
+    <label>Záblesky <input id="zablesky" type="range" min="0" max="100" value="60"></label>
+    <label>Citlivost <input id="citlivost" type="range" min="0" max="100" value="50"></label>
+    <button type="button" id="cela">Celá obrazovka</button>
+  </div>
+  <div id="stav">Demo · 120 BPM</div>
+  <div id="napoveda">H skrýt panel · F celá obrazovka · T ťukat tempo · mezerník pauza</div>
+</div>
+
+<div id="video" class="prazdne"><div id="yt"></div></div>
+
+<script src="js/zvuk.js"></script>
+<script src="js/scena.js"></script>
+<script src="js/prehravac.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

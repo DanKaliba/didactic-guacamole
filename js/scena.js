@@ -1,0 +1,944 @@
+'use strict';
+// Scéna: české Vánoce v 8bit, dělané na promítání na strop.
+// Kreslí se do malého plátna (výška 180 px) a prohlížeč ho zvětší bez vyhlazení.
+//
+// Vrstvy: noční obloha s ditheringem a záblesky, hvězdy, purpura z kadidel, uprostřed
+// rozkrojené jablko / perníkové srdce / betlémská hvězda, plující perníčky, sníh, noty z Rybovky,
+// přelety (kapři, Ježíškovo světýlko se zvonečkem, řízky), prskavky, jmelí a girlanda.
+const Scena = (() => {
+  const VYSKA = 180;
+
+  const P = {
+    bila: [244, 244, 244], sedobila: [160, 180, 215], modra: [110, 190, 240],
+    cervena: [228, 52, 52], zelena: [48, 184, 80], tmzel: [22, 92, 48],
+    zluta: [255, 214, 70], oranz: [255, 140, 40], ruzova: [255, 110, 180],
+    fialova: [160, 96, 255], hneda: [122, 74, 36], svhneda: [190, 140, 80],
+    cerna: [20, 16, 24],
+    pernik: [164, 90, 40], poleva: [250, 246, 235],
+    jablko: [205, 35, 45], duzina: [250, 238, 196], jadro: [225, 218, 150], seminko: [80, 44, 20],
+    kapr: [180, 146, 62], kaprTm: [120, 92, 38], ploutev: [196, 104, 52],
+    jmeli: [86, 164, 70], jmeliTm: [44, 104, 44], bobule: [240, 240, 228],
+    zlato: [255, 196, 50], purpura: [150, 70, 190], purpuraSv: [205, 160, 230], kadidlo: [110, 40, 40],
+    rizek: [214, 150, 58], rizekTm: [160, 98, 32], citron: [250, 232, 96],
+    slama: [220, 190, 90], interier: [46, 28, 22], seda: [150, 150, 160], tmseda: [90, 90, 100],
+    plast: [60, 100, 210], kuze: [255, 200, 160], tmkuze: [150, 95, 60], vlasy: [70, 45, 30],
+    roucho: [150, 100, 60], volek: [160, 110, 70],
+    skorapka: [150, 100, 50], skorapkaTm: [100, 62, 30], olovo: [190, 195, 210],
+    kurka: [220, 160, 70], kurkaTm: [170, 110, 40], mandle: [245, 230, 200],
+  };
+  const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+  const u32 = c => ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
+  const C = {}, TLUM = {}, U = {};
+  for (const k in P) { C[k] = css(P[k]); TLUM[k] = css(P[k].map(v => Math.round(v * 0.3))); U[k] = u32(P[k]); }
+
+  const BAREVNE = ['cervena', 'zluta', 'zelena', 'modra', 'ruzova', 'oranz', 'fialova'];
+  // Pozadí: trojice od okraje ke středu. Mění se po 32 dobách.
+  const SCHEMATA = [
+    [[8, 10, 30], [20, 24, 64], [38, 48, 110]],     // modrá noc
+    [[16, 6, 28], [46, 16, 72], [86, 34, 120]],     // purpura
+    [[4, 16, 14], [10, 46, 34], [22, 86, 56]],      // jmelí
+  ].map(s => s.map(u32));
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+  // --- sprity: řádky znaků, tečka = průhledná ---
+  function sprite(radky, mapa) {
+    const px = [];
+    radky.forEach((r, y) => [...r].forEach((ch, x) => { if (mapa[ch]) px.push([x, y, mapa[ch]]); }));
+    return { w: Math.max(...radky.map(r => r.length)), h: radky.length, px };
+  }
+
+  // Rozkrojené jablko napříč: jadérka tvoří hvězdičku (věští zdraví do dalšího roku).
+  const JABLKO = sprite([
+    '.....RRRRR.....',
+    '...RRCCCCCRR...',
+    '..RCCCCCCCCCR..',
+    '.RCCCCCKCCCCCR.',
+    '.RCCCCCKCCCCCR.',
+    'RCCKCCCcCCCKCCR',
+    'RCCCKKcccKKCCCR',
+    'RCCCCcccccCCCCR',
+    'RCCCCCcccCCCCCR',
+    'RCCCCKcCcKCCCCR',
+    '.RCCKKCCCKKCCR.',
+    '.RCCCCCCCCCCCR.',
+    '..RCCCCCCCCCR..',
+    '...RRCCCCCRR...',
+    '.....RRRRR.....',
+  ], { R: C.jablko, C: C.duzina, c: C.jadro, K: C.seminko });
+
+  const PERNIK = { P: C.pernik, W: C.poleva, R: C.cervena };
+  const SRDCE = sprite([
+    '.PPP...PPP.',
+    'PWWWP.PWWWP',
+    'PWPPPPPPPWP',
+    'PWPPRPRPPWP',
+    'PWPPPPPPPWP',
+    '.PWPPPPPWP.',
+    '..PWPPPWP..',
+    '...PWPWP...',
+    '....PWP....',
+    '.....P.....',
+  ], PERNIK);
+  const PANACEK = sprite([
+    '...PPP...',
+    '..PWPWP..',
+    '..PPPPP..',
+    '...PWP...',
+    'PPPPPPPPP',
+    'PWPPWPPWP',
+    '..PPPPP..',
+    '..PPWPP..',
+    '..PP.PP..',
+    '.PPP.PPP.',
+    '.WPP.PPW.',
+  ], PERNIK);
+  const PERNIK_HVEZDA = sprite([
+    '....P....',
+    '...PWP...',
+    'PPPPWPPPP',
+    '.PWPPPWP.',
+    '..PPWPP..',
+    '.PPPPPPP.',
+    '.PWP.PWP.',
+    'PP.....PP',
+  ], PERNIK);
+  const PERNICKY = [SRDCE, PANACEK, PERNIK_HVEZDA];
+
+  const BETLEMSKA = sprite([
+    '......Y......',
+    '......Y......',
+    '.....YYY.....',
+    '.....YWY.....',
+    'YYYYYYWYYYYYY',
+    '.YYYYWWWYYYY.',
+    '...YYYWYYY...',
+    '....YYYYY....',
+    '...YYYYYYY...',
+    '...YYY.YYY...',
+    '..YYY...YYY..',
+    '..YY.....YY..',
+    '.Y.........Y.',
+  ], { Y: C.zluta, W: C.bila });
+
+  // Betlém: chlév, oslík, Marie, Jezulátko v jeslích, Josef s holí, volek.
+  const vnitrek = radky => radky.map(r => '....B' + r + 'B....');
+  const BETLEM = sprite([
+    '...............A...............',
+    '.............AAaAA.............',
+    '...........AAAAAAAAA...........',
+    '.........AAaAAAAAAaAAA.........',
+    '.......AAAAAAAaAAAAAAAAA.......',
+    '.....AAAaAAAAAAAAAAAAAaAAA.....',
+    '...AAAAAAAAAaAAAAAAAAAAAAAAA...',
+    '..aaaaaaaaaaaaaaaaaaaaaaaaaaa..',
+    ...vnitrek([
+      'iiiiiiiiiiiiiiiiiiiii',
+      'iOiOiiiiiiiiiijjihiii',
+      'iOOOiiiiiiiiiikkihiii',
+      'iOKOOiiiiiiiiijjihviv',
+      'iOOooMMiiiiiiJJJJhVVV',
+      'iOOiMMkiiiiiiJJJkhVKV',
+      'iOOiMMMMiHHHiJJJJhvvv',
+      'iOOMMMMkikWWiJJJJhiii',
+      'iOOMMMMMDDDDDJJJJhiii',
+      'iiiMMMMMiDiDiJJJJhiii',
+      'iiiMMMMMDiiiDiJiJhiii',
+      'SSSSSSSSSSSSSSSSSSSSS',
+    ]),
+    '..aaaaaaaaaaaaaaaaaaaaaaaaaaa..',
+  ], {
+    A: C.slama, a: C.hneda, B: C.svhneda, i: C.interier, O: C.seda, o: C.tmseda, K: C.cerna,
+    M: C.plast, k: C.kuze, W: C.bila, j: C.vlasy, J: C.roucho, h: C.svhneda, V: C.volek, v: C.poleva,
+    H: C.zluta, D: C.hneda, S: C.slama,
+  });
+
+  const VANOCKA = sprite([
+    '....HHHHHHHHHHHHH....',
+    '..HHaHHhHHaHHhHHaH...',
+    '.HhHHhHHhHHhHHhHHhHH.',
+    'HHHHhHHHhHHHhHHHhHHHH',
+    'HhHHHhHHHhHHHhHHHhHHH',
+    '.HHhHHhHHhHHhHHhHHhH.',
+    '..HHHHHHHHHHHHHHHHH..',
+  ], { H: C.kurka, h: C.kurkaTm, a: C.mandle });
+
+  // Lodička ze skořápky se svíčkou (plamínek se kreslí zvlášť, ať bliká).
+  const LODICKA = sprite([
+    '....S....',
+    '....S....',
+    'OoOOOOoOO',
+    '.OOoOOOO.',
+    '..OOOOO..',
+  ], { S: C.bila, O: C.skorapka, o: C.skorapkaTm });
+
+  const STREVIC_RADKY = [
+    '........KK..',
+    '.......KKK..',
+    'KKKKKKKKKK..',
+    'KKKKKKKKKKK.',
+    'KKKKKKKKKKKK',
+    'SSSSSSSSSSSS',
+  ];
+  const STREVIC_MAPA = { K: C.cervena, S: C.cerna };
+  const STREVIC = [sprite(STREVIC_RADKY, STREVIC_MAPA), sprite([...STREVIC_RADKY].reverse(), STREVIC_MAPA)];
+
+  const DZBAN = sprite([
+    '..VVV..',
+    '...V...',
+    '..VVV..',
+    '.VVVVV.',
+    '.VvVVV.',
+    '.VVVVV.',
+    '..VVV..',
+  ], { V: C.modra, v: C.bila });
+
+  // Uprostřed se střídá po 32 dobách spolu s barvou oblohy.
+  // pulz: motiv se na dobu zvětší; hvezda: nad motivem svítí betlémská hvězda s paprsky.
+  const STRED = [
+    { s: JABLKO, m: 2, pulz: true },
+    { s: SRDCE, m: 3, pulz: true },
+    { s: BETLEM, m: 2, pulz: false, hvezda: true },
+    { s: VANOCKA, m: 3, pulz: true },
+  ];
+
+  // Tři králové (dary nesou vpředu); dvě polohy nohou.
+  const kral = (roucho, kuze) => [0, 1].map(f => sprite([
+    '.Z.Z.Z.',
+    '.ZZZZZ.',
+    '..kkk..',
+    '..kkk..',
+    '..RRR..',
+    '.RRRRR.',
+    'RRRRRZZ',
+    '.RRRRZZ',
+    '.RRRRR.',
+    '.RRRRR.',
+    f ? '..RR...' : '.R..R..',
+  ], { Z: C.zlato, k: C[kuze], R: C[roucho] }));
+  const KRALOVE = [kral('cervena', 'kuze'), kral('zelena', 'kuze'), kral('fialova', 'tmkuze')];
+
+  // Kapr plave doprava; dvě polohy ocasu.
+  const KAPR_TELO = [
+    '..........DDDD......',
+    '........DDDDDD......',
+    'T.....GGGGGGGGGG....',
+    'TT..GGGgGGgGGgGGGG..',
+    'TTTGGGgGGgGGgGGGGKGG',
+    'TTTGGGGGGGGGGGGGGGGM',
+    'TT..GGGgGGgGGgGGGG..',
+    'T.....GGGGGGGGGG....',
+    '.........FF..FF.....',
+  ];
+  const OCAS_B = ['...', '.T.', 'TTT', 'TTT', '.T.', '...'];
+  const KAPR_MAPA = { D: C.kaprTm, G: C.kapr, g: C.kaprTm, T: C.ploutev, F: C.ploutev, K: C.cerna, M: C.kaprTm };
+  const KAPR = [
+    sprite(KAPR_TELO, KAPR_MAPA),
+    sprite(KAPR_TELO.map((r, y) => (y >= 2 && y <= 7) ? OCAS_B[y - 2] + r.slice(3) : r), KAPR_MAPA),
+  ];
+
+  const ZVONEK = sprite([
+    '....R....',
+    '...ZZZ...',
+    '..ZzZZZ..',
+    '..ZzZZZ..',
+    '..ZzZZZ..',
+    '.ZZzZZZZ.',
+    '.ZZZZZZZ.',
+    'ZZZZZZZZZ',
+  ], { Z: C.zlato, z: C.zluta, R: C.cervena });
+
+  const JMELI = sprite([
+    '.......B.......',
+    '.......B.......',
+    '....RRRBRRR....',
+    '.....RRRRR.....',
+    '....R..B..R....',
+    '..LL...B...LL..',
+    '.LLLL..B..LLLL.',
+    'LLLLl.BBB.lLLLL',
+    'LLl..LWBWL..lLL',
+    '.L...LWWWL...L.',
+    '.....LLlLL.....',
+    '......L.L......',
+  ], { L: C.jmeli, l: C.jmeliTm, B: C.hneda, R: C.cervena, W: C.bobule });
+
+  const RIZEK = sprite([
+    '...RRRRRRR....',
+    '.RRrRRRRrRRR..',
+    'RRRRRRrRRRRRR.',
+    'RrRRRRRRRRrRRR',
+    'RRRRrRRRRRRRCC',
+    '.RRRRRRRrRRCCC',
+    '..RRRRRRRRRCC.',
+    '....RRRRRR....',
+  ], { R: C.rizek, r: C.rizekTm, C: C.citron });
+
+  const notaSprite = barva => sprite([
+    '..NN.',
+    '..N.N',
+    '..N.N',
+    '..N..',
+    '.NN..',
+    'NNN..',
+    '.N...',
+  ], { N: C[barva] });
+  const NOTY = ['bila', 'zluta', 'purpuraSv'].map(notaSprite);
+
+  const KADIDLO = sprite([
+    '..K..',
+    '.KKK.',
+    'HHHHH',
+    '.HHH.',
+  ], { K: C.kadidlo, H: C.hneda });
+
+  let cv, ctx, W, H, obr, buf, lvl, vzd, bay, retPlatno, zarovky, kadidla, jmeli;
+  let t = 0, snimek = 0, schema = 0, stredI = 0, posledniR = null;
+  const S = {
+    olovo: null, kolotoc: null, barborky: [],
+    zablesk: 0, barvaZablesku: 'cervena', puls: 0,
+    hvezdy: [], vlocky: [], castice: [], noty: [], kour: [], pernicky: [], prelet: null,
+  };
+  const nastaveni = { zablesky: 0.6 };
+  const nahoda = (a, b) => a + Math.random() * (b - a);
+  const vyber = pole => pole[Math.floor(Math.random() * pole.length)];
+
+  function init(platno) {
+    cv = platno;
+    ctx = cv.getContext('2d');
+    prizpusob();
+    addEventListener('resize', prizpusob);
+  }
+
+  // Šířka podle poměru stran okna, takže pixely zůstanou čtvercové na jakémkoli projektoru.
+  function prizpusob() {
+    const pomer = innerWidth / Math.max(1, innerHeight);
+    H = VYSKA;
+    W = Math.max(160, Math.round(H * pomer / 2) * 2);
+    if (cv.width === W && cv.height === H && lvl) return;
+    cv.width = W; cv.height = H;
+    obr = ctx.createImageData(W, H);
+    buf = new Uint32Array(obr.data.buffer);
+    lvl = new Float32Array(W * H); vzd = new Float32Array(W * H); bay = new Float32Array(W * H);
+    const cx = W / 2, cy = H / 2, r = Math.hypot(cx, cy);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, d = Math.hypot(x - cx, y - cy) / r;
+      vzd[i] = d;
+      lvl[i] = Math.pow(1 - d, 1.6) * 2;
+      bay[i] = (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+    }
+    rozmisti();
+    if (posledniR) kresli(posledniR);   // změna velikosti plátno vymaže
+  }
+
+  function rozmisti() {
+    S.hvezdy = Array.from({ length: Math.round(W * H / 700) }, () => ({
+      x: Math.floor(nahoda(8, W - 8)), y: Math.floor(nahoda(8, H - 8)),
+      ph: nahoda(0, 6.3), rych: nahoda(0.8, 3), barva: vyber(['bila', 'bila', 'zluta', 'modra']), blesk: 0,
+    }));
+    S.vlocky = Array.from({ length: Math.round(W * H / 320) }, () => ({
+      x: nahoda(0, W), y: nahoda(0, H), v: nahoda(6, 18), ph: nahoda(0, 6.3),
+      drift: nahoda(2, 8), typ: Math.random() < 0.12 ? 2 : (Math.random() < 0.5 ? 1 : 0),
+    }));
+    if (!S.pernicky.length) S.pernicky = Array.from({ length: Math.max(4, Math.round(W / 60)) }, (_, j) => {
+      const p = { s: PERNICKY[j % PERNICKY.length], vx: nahoda(-4, 4), vy: nahoda(-3, 3), ph: nahoda(0, 6.3) };
+      do { p.x = nahoda(16, W - 28); p.y = nahoda(16, H - 28); } while (veStredu(p));
+      return p;
+    });
+    kadidla = [{ x: 16, y: H - 22 }, { x: W - 21, y: H - 22 }];
+    // Po změně velikosti (celá obrazovka) nechat rozkvetlé stejný počet pupenů.
+    const kvetlo = S.barborky.map(b => b.pupeny.filter(p => p.kvet > 0).length);
+    S.barborky = [Math.round(W * 0.3), Math.round(W * 0.7)].map((x, i) => {
+      const b = postavBarborku(x, H - 20);
+      b.pupeny.slice(0, kvetlo[i] || 0).forEach(p => { p.kvet = 1; });
+      return b;
+    });
+    jmeli = [{ x: Math.round(W * 0.22), delka: 10 }, { x: Math.round(W * 0.78), delka: 6 }];
+    postavRet();
+  }
+
+  // Barborka: třešňové větvičky ve džbánku. Na každou dobu rozkvete jeden pupen;
+  // když kvete všechno, okvětí opadá a začne se znovu.
+  function postavBarborku(x, y) {
+    const vetvicky = [], pupeny = [];
+    const vetev = (x0, y0, uhel, delka, hloubka) => {
+      let x1 = x0, y1 = y0;
+      for (let i = 0; i < delka; i++) {
+        x1 += Math.cos(uhel); y1 += Math.sin(uhel);
+        uhel += nahoda(-0.12, 0.12);
+        vetvicky.push([Math.round(x1), Math.round(y1)]);
+        if (i > 4 && i % 4 === 0) pupeny.push({ x: Math.round(x1 + nahoda(-2, 2)), y: Math.round(y1 + nahoda(-2, 1)), kvet: 0 });
+        if (hloubka > 0 && i === Math.round(delka * 0.5)) vetev(x1, y1, uhel + vyber([-0.6, 0.6]), delka * 0.55, hloubka - 1);
+      }
+      pupeny.push({ x: Math.round(x1), y: Math.round(y1) - 1, kvet: 0 });
+    };
+    for (const u of [-2.0, -1.6, -1.2]) vetev(x, y, u + nahoda(-0.1, 0.1), nahoda(22, 32), 1);
+    return { x, y, vetvicky, pupeny, plnoOd: -1 };
+  }
+
+  function barborkyNaDobu(R) {
+    for (const b of S.barborky) {
+      const zavrene = b.pupeny.filter(p => p.kvet === 0);
+      if (zavrene.length) vyber(zavrene).kvet = 0.01;
+      else if (b.plnoOd < 0) b.plnoOd = R.pocetUderu;
+      else if (R.pocetUderu - b.plnoOd >= 16) {
+        for (const p of b.pupeny) {
+          S.castice.push({ x: p.x, y: p.y, vx: nahoda(-6, 6), vy: nahoda(2, 10), g: 6, zivot: 2, max: 2, barva: vyber(['bila', 'ruzova']) });
+          p.kvet = 0;
+        }
+        b.plnoOd = -1;
+      }
+    }
+  }
+
+  function kresliBarborky() {
+    for (const b of S.barborky) {
+      ctx.fillStyle = C.hneda;
+      for (const [x, y] of b.vetvicky) ctx.fillRect(x, y, 1, 1);
+      for (const p of b.pupeny) {
+        if (p.kvet === 0) { ctx.fillStyle = C.kadidlo; ctx.fillRect(p.x, p.y, 1, 1); continue; }
+        ctx.fillStyle = C.bila;
+        if (p.kvet > 0.5) { ctx.fillRect(p.x - 1, p.y, 3, 1); ctx.fillRect(p.x, p.y - 1, 1, 3); }
+        ctx.fillStyle = p.kvet > 0.5 ? C.ruzova : C.bila;
+        ctx.fillRect(p.x, p.y, 1, 1);
+      }
+      kresliSprite(DZBAN, b.x - 3, b.y);
+    }
+  }
+
+  // Kolotoč: perníčky se na 16 dob seřadí do kruhu kolem středu a točí se s rytmem.
+  function spustKolotoc() {
+    S.kolotoc = { uhel: 0, dob: 16 };
+  }
+
+  // Girlanda kolem okraje: lano prověšené mezi háčky po ~40 px, žárovka každých 8 px.
+  function postavRet() {
+    const lano = [];
+    const o = 4, pruvis = 5;
+    const strany = [
+      [o, o, W - 1 - o, o, 0, 1], [W - 1 - o, o, W - 1 - o, H - 1 - o, -1, 0],
+      [W - 1 - o, H - 1 - o, o, H - 1 - o, 0, -1], [o, H - 1 - o, o, o, 1, 0],
+    ];
+    for (const [x0, y0, x1, y1, nx, ny] of strany) {
+      const delka = Math.hypot(x1 - x0, y1 - y0);
+      const useku = Math.max(1, Math.round(delka / 40));
+      const kroku = Math.ceil(delka);
+      for (let k = 0; k < kroku; k++) {
+        const s = k / kroku, p = Math.sin(Math.PI * ((s * useku) % 1)) * pruvis;
+        lano.push([Math.round(x0 + (x1 - x0) * s + nx * p), Math.round(y0 + (y1 - y0) * s + ny * p), nx, ny]);
+      }
+    }
+    retPlatno = document.createElement('canvas');
+    retPlatno.width = W; retPlatno.height = H;
+    const rc = retPlatno.getContext('2d');
+    rc.fillStyle = C.tmzel;
+    for (const [x, y] of lano) rc.fillRect(x, y, 1, 1);
+    zarovky = [];
+    for (let k = 4; k < lano.length; k += 8) {
+      const [x, y, nx, ny] = lano[k];
+      zarovky.push({ x: x + nx * 2, y: y + ny * 2 });
+    }
+  }
+
+  // ---------------- pohyb ----------------
+
+  function krok(dt, R) {
+    t += dt;
+    if (R.uder) naUder(R);
+    else if (R.nastup) {
+      // Nástup mimo dobu (synkopa): menší záblesk.
+      S.zablesk = Math.max(S.zablesk, 0.4 * nastaveni.zablesky * R.sila * R.energie);
+      if (R.sila > 0.7 && R.energie > 0.4) prskavka();
+    }
+    if (R.nastup && S.noty.length < 14 && Math.random() < 0.5) vypustNotu();
+    S.zablesk *= Math.exp(-dt * R.bpm / 20);
+    S.puls *= Math.exp(-dt * 8);
+
+    for (const h of S.hvezdy) h.blesk = Math.max(0, h.blesk - dt * 3);
+    pohniSnih(dt, R);
+    pohniPernicky(dt, R);
+    pohniKour(dt, R);
+    pohniNoty(dt);
+    pohniCastice(dt);
+    pohniPrelet(dt, R);
+    pohniOlovo(dt);
+  }
+
+  // Lití olova: kapka spadne a ztuhne v náhodný tvar, který chvíli zůstane a pak zmizí.
+  function liOlovo() {
+    const x = Math.round(nahoda(W * 0.2, W * 0.8));
+    const y = Math.round(nahoda(H * 0.25, H * 0.75));
+    if (Math.abs(x - W / 2) < 50 && Math.abs(y - H / 2) < 50) return;   // ne přes střed
+    const tvar = new Set(['0,0']);
+    let px = 0, py = 0;
+    for (let i = 0; i < 70; i++) {
+      [px, py] = vyber([...tvar]).split(',').map(Number);
+      px += Math.round(nahoda(-1, 1)); py += Math.round(nahoda(-1, 1));
+      if (Math.abs(px) < 9 && Math.abs(py) < 7) tvar.add(px + ',' + py);
+    }
+    S.olovo = { x, y, kapkaY: -4, cas: 0, tvar: [...tvar].map(s => s.split(',').map(Number)) };
+  }
+
+  function pohniOlovo(dt) {
+    const o = S.olovo;
+    if (!o) return;
+    if (o.kapkaY < o.y) {
+      o.kapkaY += dt * 160;
+      if (o.kapkaY >= o.y) {
+        for (let k = 0; k < 14; k++) {
+          const a = nahoda(0, Math.PI * 2), v = nahoda(15, 35);
+          S.castice.push({ x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0, zivot: 0.4, max: 0.4, barva: 'bila', jiskra: true });
+        }
+      }
+    } else {
+      o.cas += dt;
+      if (o.cas > 6) S.olovo = null;
+    }
+  }
+
+  function kresliOlovo() {
+    const o = S.olovo;
+    if (!o) return;
+    if (o.kapkaY < o.y) {
+      ctx.fillStyle = C.olovo;
+      ctx.fillRect(o.x - 1, Math.round(o.kapkaY), 2, 3);
+      return;
+    }
+    for (const [dx, dy] of o.tvar) {
+      const x = o.x + dx, y = o.y + dy;
+      if (o.cas > 4.5 && ((x + y + snimek) & 1)) continue;
+      ctx.fillStyle = dy < 0 && (dx + dy) % 3 === 0 ? C.bila : (dy > 2 ? C.sedobila : C.olovo);
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+
+  function naUder(R) {
+    S.puls = 1;
+    const prvni = R.pocetUderu % 4 === 0;
+    if (prvni) S.barvaZablesku = BAREVNE[(R.pocetUderu / 4) % BAREVNE.length];
+    if (R.pocetUderu % 32 === 0) {
+      schema = (schema + 1) % SCHEMATA.length;
+      stredI = (stredI + 1) % STRED.length;
+    }
+    if (!S.olovo && R.pocetUderu % 32 === 16 && Math.random() < 0.6) liOlovo();
+    barborkyNaDobu(R);
+    if (S.kolotoc && --S.kolotoc.dob <= 0) {
+      // konec kolotoče: perníčky se rozletí ven
+      for (const p of S.pernicky) {
+        const a = Math.atan2(p.y - H / 2, p.x - W / 2);
+        p.vx = Math.cos(a) * 5; p.vy = Math.sin(a) * 4;
+      }
+      S.kolotoc = null;
+    } else if (!S.kolotoc && R.pocetUderu % 64 === 32 && R.energie > 0.4) spustKolotoc();
+    S.zablesk = Math.max(S.zablesk, nastaveni.zablesky * (0.25 + 0.75 * R.energie) * (prvni ? 1 : 0.55));
+    for (let i = 0; i < 2 + Math.round(R.energie * 4); i++) vyber(S.hvezdy).blesk = 1;
+    if (prvni && R.energie > 0.5) prskavka();
+    if (!S.prelet && R.pocetUderu % 16 === 0 && Math.random() < 0.7) vypustPrelet(R);
+  }
+
+  function pohniSnih(dt, R) {
+    const vitr = Math.sin(t * 0.1) * 5;
+    const rych = (0.4 + R.bpm / 150) * (0.5 + R.energie) * (1 + S.puls * 0.8);
+    for (const v of S.vlocky) {
+      v.y += v.v * rych * dt;
+      v.x += (Math.sin(t * 0.8 + v.ph) * v.drift + vitr) * dt;
+      if (v.y > H + 2) { v.y = -2; v.x = nahoda(0, W); }
+      if (v.x < -2) v.x += W + 4; else if (v.x > W + 2) v.x -= W + 4;
+    }
+  }
+
+  // Perníčky se odráží od okrajů a od středu, aby nezakryly jablko nebo betlém.
+  const veStredu = p => Math.abs(p.x + p.s.w / 2 - W / 2) < 46 && Math.abs(p.y + p.s.h / 2 - H / 2) < 48;
+  function pohniPernicky(dt, R) {
+    for (const b of S.barborky) for (const p of b.pupeny) if (p.kvet > 0 && p.kvet < 1) p.kvet = Math.min(1, p.kvet + dt * 2);
+    const k = S.kolotoc;
+    if (k) {
+      if (!R.ticho) k.uhel += dt * R.bpm / 60 * Math.PI * 2 / 16;   // otočka za 16 dob
+      const n = S.pernicky.length;
+      S.pernicky.forEach((p, i) => {
+        const a = k.uhel + i * Math.PI * 2 / n;
+        const tx = W / 2 + Math.cos(a) * 72 - p.s.w / 2, ty = H / 2 + Math.sin(a) * 56 - p.s.h / 2;
+        const f = Math.min(1, dt * 3);
+        p.x += (tx - p.x) * f; p.y += (ty - p.y) * f;
+      });
+      return;
+    }
+    for (const p of S.pernicky) {
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      // Směr podle strany, ne obrácením: po zmenšení okna by se perníček venku jen třásl.
+      if (p.x < 10) p.vx = Math.abs(p.vx); else if (p.x > W - 10 - p.s.w) p.vx = -Math.abs(p.vx);
+      if (p.y < 10) p.vy = Math.abs(p.vy); else if (p.y > H - 10 - p.s.h) p.vy = -Math.abs(p.vy);
+      if (veStredu(p)) {
+        p.vx = Math.sign(p.x + p.s.w / 2 - W / 2 || 1) * Math.abs(p.vx || 3);
+        p.vy = Math.sign(p.y + p.s.h / 2 - H / 2 || 1) * Math.abs(p.vy || 3);
+      }
+    }
+  }
+
+  // Purpura: kouř z kadidel, hustší s hlasitostí.
+  function pohniKour(dt, R) {
+    for (const k of kadidla) {
+      if (Math.random() < dt * (4 + R.energie * 10)) {
+        S.kour.push({ x: k.x + 2, y: k.y - 1, vx: nahoda(-2, 2), vy: nahoda(-9, -5), ph: nahoda(0, 6.3), zivot: 0, max: nahoda(4, 7) });
+      }
+    }
+    for (const k of S.kour) {
+      k.zivot += dt;
+      k.y += k.vy * dt;
+      k.x += (k.vx + Math.sin(t * 1.3 + k.ph) * 4) * dt;
+    }
+    S.kour = S.kour.filter(k => k.zivot < k.max);
+  }
+
+  // Noty z Rybovky vyletují od okraje na nástupy.
+  function vypustNotu() {
+    S.noty.push({ s: vyber(NOTY), x: nahoda(20, W - 25), y: H - 14, vy: nahoda(-22, -12), ph: nahoda(0, 6.3), zivot: 0, max: nahoda(2.5, 4) });
+  }
+
+  function pohniNoty(dt) {
+    for (const n of S.noty) { n.zivot += dt; n.y += n.vy * dt; n.x += Math.sin(t * 3 + n.ph) * 10 * dt; }
+    S.noty = S.noty.filter(n => n.zivot < n.max);
+  }
+
+  function pohniCastice(dt) {
+    for (const c of S.castice) {
+      c.x += c.vx * dt; c.y += c.vy * dt;
+      c.vy += c.g * dt;
+      c.vx *= 1 - dt * 1.5; c.vy *= 1 - dt * 0.5;
+      c.zivot -= dt;
+    }
+    S.castice = S.castice.filter(c => c.zivot > 0);
+  }
+
+  // Prskavka: krátké jiskry do všech stran.
+  function prskavka() {
+    if (S.castice.length > 500) return;
+    const x = nahoda(W * 0.15, W * 0.85), y = nahoda(H * 0.15, H * 0.85);
+    const n = Math.round(nahoda(18, 30));
+    for (let k = 0; k < n; k++) {
+      const a = nahoda(0, Math.PI * 2), v = nahoda(30, 70), z = nahoda(0.3, 0.7);
+      S.castice.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 30, zivot: z, max: z,
+        barva: vyber(['bila', 'zluta', 'zluta', 'oranz']), jiskra: true });
+    }
+  }
+
+  // Přelety přes strop: kapři, Ježíškovo světýlko, Tři králové za hvězdou, nebo (vzácně) řízky.
+  // Lodičky ze skořápek plují pomalu, střevíc přeletí obloukem a otáčí se na dobu.
+  const DOB_PRELETU = { kapri: 24, jezisek: 16, kralove: 32, rizky: 16, lodicky: 40, strevic: 8 };
+  function vypustPrelet(R, typ = vyber(['kapri', 'kapri', 'kapri', 'jezisek', 'jezisek', 'kralove', 'kralove',
+    'lodicky', 'lodicky', 'strevic', 'rizky'])) {
+    const smer = Math.random() < 0.5 ? 1 : -1;
+    const trvani = DOB_PRELETU[typ] * 60 / R.bpm;
+    if (typ === 'lodicky' || typ === 'strevic') {
+      const lodicky = typ === 'lodicky';
+      S.prelet = {
+        typ, smer, x: smer > 0 ? -20 : W + 20, rych: (W + 140) / trvani,
+        y: lodicky ? Math.round(nahoda(H * 0.6, H - 30)) : H - 30,
+        clenove: lodicky ? [0, 1, 2, 3].map(i => ({ dx: -i * 22, dy: Math.round(nahoda(-6, 6)), ph: nahoda(0, 6.3) })) : [],
+      };
+      return;
+    }
+    const clenu = typ === 'kapri' ? 1 + Math.floor(Math.random() * 3) : typ === 'jezisek' ? 1 : 3;
+    if (typ === 'kralove') {
+      S.prelet = {
+        typ, smer, x: smer > 0 ? -20 : W + 20, y: Math.round(nahoda(H * 0.3, H - 40)), rych: (W + 120) / trvani,
+        clenove: [0, 1, 2].map(i => ({ dx: -i * 12 - 18, dy: 0, ph: i })),
+      };
+      return;
+    }
+    S.prelet = {
+      typ, smer, x: smer > 0 ? -40 : W + 40, y: Math.round(nahoda(30, H - 50)), rych: (W + 120) / trvani,
+      clenove: Array.from({ length: clenu }, (_, i) => ({ dx: -i * 26 + nahoda(-4, 4), dy: (i % 2 ? 1 : -1) * i * 9, ph: nahoda(0, 6.3) })),
+    };
+  }
+
+  function pohniPrelet(dt, R) {
+    const p = S.prelet;
+    if (!p) return;
+    p.x += p.smer * p.rych * dt;
+    const za = p.x - p.smer * 6;
+    if (p.typ === 'jezisek') {
+      const y = jeziskY(p);
+      for (let i = 0; i < 3; i++) if (Math.random() < dt * 40) {
+        S.castice.push({ x: za + nahoda(-2, 2), y: y + nahoda(-2, 2), vx: nahoda(-6, 6), vy: nahoda(-4, 8), g: 8,
+          zivot: 1, max: 1, barva: vyber(['zlato', 'zluta', 'bila']) });
+      }
+    } else if (p.typ === 'kapri') {
+      for (const c of p.clenove) if (Math.random() < dt * 2) {
+        S.castice.push({ x: p.x + p.smer * (c.dx + 20), y: p.y + c.dy + 3, vx: nahoda(-2, 2), vy: nahoda(-10, -6), g: -3,
+          zivot: 1.5, max: 1.5, barva: 'modra', bublina: true });
+      }
+    } else if (p.typ === 'kralove') {
+      if (Math.random() < dt * 20) {
+        S.castice.push({ x: za, y: p.y - 22 + nahoda(-1, 1), vx: nahoda(-3, 3), vy: nahoda(-2, 4), g: 4,
+          zivot: 1.2, max: 1.2, barva: vyber(['zluta', 'bila']) });
+      }
+    } else if (p.typ === 'rizky' && Math.random() < dt * 8) {
+      S.castice.push({ x: za, y: p.y + 6, vx: nahoda(-4, 4), vy: nahoda(0, 6), g: 20, zivot: 0.8, max: 0.8, barva: 'rizekTm' });
+    }
+    if (p.x < -120 || p.x > W + 120) S.prelet = null;
+  }
+
+  const jeziskY = p => p.y + Math.sin(p.x / W * Math.PI * 3) * 18;
+
+  // ---------------- kreslení ----------------
+
+  function kresliSprite(s, x, y, m = 1, zrcadlo = false) {
+    x = Math.round(x); y = Math.round(y);
+    for (const [px, py, c] of s.px) {
+      ctx.fillStyle = c;
+      ctx.fillRect(x + (zrcadlo ? s.w - 1 - px : px) * m, y + py * m, m, m);
+    }
+  }
+
+  function kresliPozadi(R) {
+    const pal = SCHEMATA[schema], fc = U[S.barvaZablesku], z = S.zablesk;
+    const jas = 0.1 + R.energie * 0.6;
+    for (let i = 0, n = buf.length; i < n; i++) {
+      const b = bay[i];
+      if (z * (1 - vzd[i] * 0.6) > b) { buf[i] = fc; continue; }
+      let l = lvl[i] + jas;
+      if (l > 2) l = 2;
+      const k = l | 0;
+      buf[i] = (l - k > b) ? pal[k < 2 ? k + 1 : 2] : pal[k];
+    }
+    ctx.putImageData(obr, 0, 0);
+  }
+
+  function kresliHvezdy() {
+    for (const h of S.hvezdy) {
+      const tw = 0.5 + 0.5 * Math.sin(t * h.rych + h.ph);
+      if (h.blesk > 0.2) {
+        ctx.fillStyle = C.bila;
+        const r = h.blesk > 0.6 ? 2 : 1;
+        ctx.fillRect(h.x - r, h.y, 2 * r + 1, 1);
+        ctx.fillRect(h.x, h.y - r, 1, 2 * r + 1);
+      } else if (tw > 0.35) {
+        ctx.fillStyle = tw > 0.8 ? C[h.barva] : TLUM[h.barva];
+        ctx.fillRect(h.x, h.y, 1, 1);
+      }
+    }
+  }
+
+  function kresliKour() {
+    for (const k of kadidla) kresliSprite(KADIDLO, k.x, k.y);
+    for (const k of S.kour) {
+      const f = k.zivot / k.max, x = Math.round(k.x), y = Math.round(k.y);
+      if (f > 0.6 && ((x + y + snimek) & 1)) continue;
+      ctx.fillStyle = f < 0.35 ? C.purpura : C.purpuraSv;
+      ctx.fillRect(x, y, f < 0.5 ? 1 : 2, 1);
+    }
+  }
+
+  // Střed: vlna světla na každou dobu, motiv se pulzem zvětší.
+  function kresliStred(R) {
+    const cx = W >> 1, cy = H >> 1;
+    const motiv = STRED[stredI];
+    if (S.puls > 0.08) {
+      const r = 16 + (1 - S.puls) * 55;
+      ctx.fillStyle = C[S.barvaZablesku];
+      const kroku = Math.round(r * 6);
+      for (let k = 0; k < kroku; k++) {
+        if (k & 1 && S.puls < 0.5) continue;
+        const a = k / kroku * Math.PI * 2;
+        ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1);
+      }
+    }
+    const m = motiv.m + (motiv.pulz && S.puls > 0.6 ? 1 : 0);
+    const horni = cy - (motiv.s.h * m >> 1);
+    if (motiv.hvezda) {
+      const hy = horni - 10;
+      kresliPaprsky(cx, hy, R);
+      kresliSprite(BETLEMSKA, cx - (BETLEMSKA.w >> 1), hy - (BETLEMSKA.h >> 1));
+    }
+    kresliSprite(motiv.s, cx - (motiv.s.w * m >> 1), horni, m);
+  }
+
+  // Paprsky hvězdy: délka podle pulzu a hlasitosti, na každou dobu pootočení o 22,5°.
+  // V tichu pulz ani hlasitost nejsou, takže zůstanou krátké a nehybné.
+  function kresliPaprsky(cx, cy, R) {
+    const delka = 5 + S.puls * 30 * nastaveni.zablesky + R.energie * 14;
+    const pootoceni = (R.pocetUderu % 2) * Math.PI / 8;
+    for (let k = 0; k < 8; k++) {
+      const a = pootoceni + k * Math.PI / 4, dl = delka * (k % 2 ? 0.6 : 1);
+      for (let r = 7; r < dl + 7; r++) {
+        const x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r);
+        const f = (r - 7) / dl;
+        if (f > 0.5 && ((x + y) & 1)) continue;
+        ctx.fillStyle = f < 0.4 ? C.zluta : C.oranz;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+
+  // Perníčky střídavě poskočí na dobu.
+  function kresliPernicky(R) {
+    S.pernicky.forEach((p, j) => {
+      const skok = (j + R.pocetUderu) % 2 === 0 ? Math.round(S.puls * 3) : 0;
+      kresliSprite(p.s, p.x, p.y - skok, 1, Math.sin(t * 0.5 + p.ph) < 0);
+    });
+  }
+
+  function kresliSnih() {
+    for (const v of S.vlocky) {
+      const x = Math.round(v.x), y = Math.round(v.y);
+      if (v.typ === 2) {
+        ctx.fillStyle = C.sedobila;
+        ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3);
+        ctx.fillStyle = C.bila; ctx.fillRect(x, y, 1, 1);
+      } else {
+        ctx.fillStyle = v.typ ? C.bila : C.sedobila;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+
+  function kresliNoty() {
+    for (const n of S.noty) {
+      if (n.zivot > n.max - 0.6 && (snimek & 1)) continue;
+      kresliSprite(n.s, n.x, n.y);
+    }
+  }
+
+  function kresliCastice() {
+    for (const c of S.castice) {
+      const x = Math.round(c.x), y = Math.round(c.y);
+      if (c.zivot / c.max < 0.3 && ((x + y + snimek) & 1)) continue;
+      ctx.fillStyle = C[c.barva];
+      if (c.jiskra) {
+        // jiskra jako krátká čárka ve směru letu
+        ctx.fillRect(x, y, 1, 1);
+        ctx.fillRect(Math.round(c.x - c.vx * 0.03), Math.round(c.y - c.vy * 0.03), 1, 1);
+      } else if (c.bublina) {
+        ctx.fillRect(x - 1, y, 1, 1); ctx.fillRect(x + 1, y, 1, 1);
+        ctx.fillRect(x, y - 1, 1, 1); ctx.fillRect(x, y + 1, 1, 1);
+      } else {
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+
+  function kresliPrelet(R) {
+    const p = S.prelet;
+    if (!p) return;
+    const zrc = p.smer < 0, f = R.pocetUderu % 2;
+    if (p.typ === 'kapri') {
+      for (const c of p.clenove) {
+        const vlnka = Math.round(Math.sin(t * 2 + c.ph) * 2);
+        kresliSprite(KAPR[(f + (c.ph > 3 ? 1 : 0)) % 2], p.x + p.smer * c.dx - 10, p.y + c.dy + vlnka, 1, zrc);
+      }
+    } else if (p.typ === 'kralove') {
+      // Hvězda vpředu, králové za ní, nohy střídají do rytmu.
+      const hx = Math.round(p.x), hy = p.y - 22, r = 1 + (S.puls > 0.5 ? 1 : 0);
+      ctx.fillStyle = C.zluta;
+      ctx.fillRect(hx - r, hy, 2 * r + 1, 1); ctx.fillRect(hx, hy - r, 1, 2 * r + 1);
+      ctx.fillStyle = C.bila; ctx.fillRect(hx, hy, 1, 1);
+      p.clenove.forEach((c, i) => kresliSprite(KRALOVE[i][(f + i) % 2], p.x + p.smer * c.dx - 3, p.y, 1, zrc));
+    } else if (p.typ === 'lodicky') {
+      p.clenove.forEach((c, i) => {
+        const x = Math.round(p.x + p.smer * c.dx - 4), y = p.y + c.dy + Math.round(Math.sin(t * 1.5 + c.ph) * 1.5);
+        kresliSprite(LODICKA, x, y);
+        // plamínek: na dobu vyšlehne
+        const vys = 1 + ((i + R.pocetUderu) % 2 === 0 && S.puls > 0.4 ? 1 : 0);
+        ctx.fillStyle = C.zluta; ctx.fillRect(x + 4, y - 1 - vys, 1, vys);
+        ctx.fillStyle = C.oranz; ctx.fillRect(x + 4 + (snimek >> 3) % 2 - 0, y - 2 - vys, 1, 1);
+        if (S.puls > 0.3) {
+          ctx.fillStyle = TLUM.zluta;
+          ctx.fillRect(x + 2, y - 2 - vys, 1, 1); ctx.fillRect(x + 6, y - 2 - vys, 1, 1);
+        }
+      });
+    } else if (p.typ === 'strevic') {
+      const prubeh = p.smer > 0 ? (p.x + 20) / (W + 40) : (W + 20 - p.x) / (W + 40);
+      const y = p.y - Math.sin(Math.max(0, Math.min(1, prubeh)) * Math.PI) * H * 0.55;
+      const poloha = R.pocetUderu % 4;
+      kresliSprite(STREVIC[poloha >> 1], p.x - 6, y, 1, (poloha & 1) === 1);
+    } else if (p.typ === 'rizky') {
+      p.clenove.forEach((c, i) => {
+        const skok = (i + R.pocetUderu) % 2 === 0 ? Math.round(S.puls * 3) : 0;
+        kresliSprite(RIZEK, p.x + p.smer * c.dx - 7, p.y + c.dy - skok, 1, zrc);
+      });
+    } else {
+      // Ježíšek: zlaté světýlko a pod ním zvoneček, který cinká na dobu.
+      const x = Math.round(p.x), y = Math.round(jeziskY(p));
+      const r = 3 + Math.round(S.puls * 2);
+      ctx.fillStyle = C.zlato;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        const d = dx * dx + dy * dy;
+        if (d <= r * r && (d <= 4 || ((x + dx + y + dy) & 1))) ctx.fillRect(x + dx, y + dy, 1, 1);
+      }
+      ctx.fillStyle = C.bila;
+      ctx.fillRect(x - 1, y - 1, 3, 3);
+      const zx = x - 4, zy = y + 6;
+      kresliSprite(ZVONEK, zx, zy);
+      const srdce = Math.round(Math.sin(R.faze * Math.PI * 2) * 2 * Math.max(0.3, S.puls));
+      ctx.fillStyle = C.hneda;
+      ctx.fillRect(zx + 4 + srdce, zy + 8, 1, 2);
+    }
+  }
+
+  // Jmelí visí od horního okraje a pohupuje se.
+  function kresliJmeli() {
+    jmeli.forEach((j, i) => {
+      const kyv = Math.round(Math.sin(t * 1.5 + i) * 1 + S.puls * (i ? -1 : 1));
+      ctx.fillStyle = C.hneda;
+      for (let y = 0; y < j.delka; y++) ctx.fillRect(j.x + (y > j.delka / 2 ? kyv : 0), y, 1, 1);
+      kresliSprite(JMELI, j.x - 7 + kyv, j.delka);
+    });
+  }
+
+  function kresliRet(R) {
+    ctx.drawImage(retPlatno, 0, 0);
+    const vzor = Math.floor(R.pocetUderu / 16) % 3, u = R.pocetUderu;
+    const beh = Math.floor((u + R.faze) * 6);
+    zarovky.forEach((z, j) => {
+      let barva, sviti;
+      if (vzor === 0) { barva = BAREVNE[(j + u) % BAREVNE.length]; sviti = true; }
+      else if (vzor === 1) { barva = BAREVNE[j % BAREVNE.length]; sviti = (j + u) % 2 === 0; }
+      else { barva = BAREVNE[Math.floor(j / 4) % BAREVNE.length]; sviti = (((j - beh) % 12) + 12) % 12 < 4; }
+      if (sviti) {
+        if (S.puls > 0.3 || R.energie > 0.6) {
+          ctx.fillStyle = TLUM[barva];
+          ctx.fillRect(z.x - 2, z.y, 1, 2); ctx.fillRect(z.x + 3, z.y, 1, 2);
+          ctx.fillRect(z.x, z.y - 2, 2, 1); ctx.fillRect(z.x, z.y + 3, 2, 1);
+        }
+        ctx.fillStyle = C[barva];
+        ctx.fillRect(z.x, z.y, 2, 2);
+        ctx.fillStyle = C.bila;
+        ctx.fillRect(z.x, z.y, 1, 1);
+      } else {
+        ctx.fillStyle = TLUM[barva];
+        ctx.fillRect(z.x, z.y, 2, 2);
+      }
+    });
+  }
+
+  function kresli(R) {
+    posledniR = R;
+    snimek++;
+    kresliPozadi(R);
+    kresliHvezdy();
+    kresliKour();
+    kresliStred(R);
+    kresliPernicky(R);
+    kresliSnih();
+    kresliNoty();
+    kresliBarborky();
+    kresliOlovo();
+    kresliPrelet(R);
+    kresliCastice();
+    kresliJmeli();
+    kresliRet(R);
+  }
+
+  // Ladění: ?prelet=kapri|jezisek|kralove|rizky vypustí přelet doprostřed, ?motiv=0..2 zvolí střed.
+  function ladeni({ prelet, motiv, olovo, kolotoc }, R) {
+    if (kolotoc) spustKolotoc();
+    if (motiv !== null && STRED[motiv]) { stredI = motiv; schema = motiv % SCHEMATA.length; }
+    if (olovo) while (!S.olovo) liOlovo();
+    if (prelet && DOB_PRELETU[prelet]) {
+      vypustPrelet(R, prelet);
+      S.prelet.x = W * 0.3 * (S.prelet.smer > 0 ? 1 : 2.3);
+    }
+  }
+
+  return { init, krok, kresli, nastaveni, ladeni };
+})();
