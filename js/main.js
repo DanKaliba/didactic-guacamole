@@ -76,11 +76,26 @@
     ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   $('#cela').addEventListener('click', celaObrazovka);
 
+  // Formát: celé okno, nebo čtverec 1:1 uprostřed (pamatuje se).
+  const tlFormat = $('#format');
+  const nastavFormat = ctverec => {
+    document.body.classList.toggle('ctverec', ctverec);
+    tlFormat.textContent = 'Formát: ' + (ctverec ? '1:1' : 'celé okno');
+    try { localStorage.setItem('vs-format', ctverec ? '1:1' : 'okno'); } catch (e) { /* soukromé okno */ }
+    Scena.nastavFormat(ctverec);
+  };
+  const prepniFormat = () => nastavFormat(!Scena.nastaveni.ctverec);
+  tlFormat.addEventListener('click', prepniFormat);
+  let ulozenyFormat = null;
+  try { ulozenyFormat = localStorage.getItem('vs-format'); } catch (e) { /* soukromé okno */ }
+  nastavFormat(ulozenyFormat === '1:1' || new URLSearchParams(location.search).has('ctverec'));
+
   addEventListener('keydown', e => {
     if (e.target === url || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 'h') document.body.classList.toggle('skryto');
     else if (k === 'f') celaObrazovka();
+    else if (k === 'o') prepniFormat();
     else if (k === 't') Zvuk.tap();
     else if (k === 'n') Prehravac.dalsi();
     else if (k === ' ') { e.preventDefault(); Prehravac.prepni(); }

@@ -9,6 +9,13 @@ html, body {
   font: 14px/1.4 ui-monospace, Consolas, "Courier New", monospace;
 }
 
+body.ctverec #platno {
+  inset: 0;
+  margin: auto;
+  width: min(100vw, 100vh);
+  height: min(100vw, 100vh);
+}
+
 #platno {
   position: fixed;
   inset: 0;

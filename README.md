@@ -29,7 +29,7 @@ Pak otevřít http://localhost:8000 v Chromu. Ze souboru (file://) nejde YouTube
 Ke zvuku vloženého YouTube přehrávače se stránka přímo nedostane (běží z jiné domény),
 proto ty dvě cesty.
 
-Klávesy: **H** skrýt panel, **F** celá obrazovka, **T** ťukat tempo, **N** další skladba,
+Klávesy: **H** skrýt panel, **F** celá obrazovka, **O** formát (celé okno / 1:1), **T** ťukat tempo, **N** další skladba,
 **mezerník** pauza.
 
 ## Soubory
@@ -39,5 +39,5 @@ Klávesy: **H** skrýt panel, **F** celá obrazovka, **T** ťukat tempo, **N** d
 - `js/prehravac.js`: YouTube IFrame API
 - `js/main.js`: panel, klávesy, smyčka; `?test=3` odsimuluje 3 s dema a zastaví se,
   `&motiv=0..3` (jablko, srdce, betlém, vánočka), `&prelet=kapri|jezisek|kralove|kolednici|andel|bezkar|rizky|lodicky|strevic|cukrovi`,
-  `&olovo`, `&panel`.
+  `&olovo`, `&panel`, `&ctverec` (formát 1:1).
   Demo má každých 64 dob 8 dob ticha (`?test=30` ho ukáže).
