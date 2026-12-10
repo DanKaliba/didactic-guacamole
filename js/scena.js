@@ -739,8 +739,8 @@ const Scena = (() => {
     const clenu = typ === 'kapri' ? 1 + Math.floor(Math.random() * 3) : typ === 'jezisek' ? 1 : 3;
     if (typ === 'kralove') {
       S.prelet = {
-        typ, smer, x: smer > 0 ? -20 : W + 20, y: Math.round(nahoda(H * 0.3, H - 40)), rych: (W + 120) / trvani,
-        clenove: [0, 1, 2].map(i => ({ dx: -i * 12 - 18, dy: 0, ph: i })),
+        typ, smer, x: smer > 0 ? -20 : W + 20, y: Math.round(nahoda(H * 0.3, H - 50)), rych: (W + 120) / trvani,
+        clenove: [0, 1, 2].map(i => ({ dx: -i * 20 - 24, dy: 0, ph: i })),
       };
       return;
     }
@@ -768,7 +768,7 @@ const Scena = (() => {
       }
     } else if (p.typ === 'kralove') {
       if (Math.random() < dt * 20) {
-        castice({ x: za, y: p.y - 22 + nahoda(-1, 1), vx: nahoda(-3, 3), vy: nahoda(-2, 4), g: 4,
+        castice({ x: za, y: p.y - 14 + nahoda(-1, 1), vx: nahoda(-3, 3), vy: nahoda(-2, 4), g: 4,
           zivot: 1.2, barva: vyber(['zluta', 'bila']) });
       }
     } else if (p.typ === 'rizky' && Math.random() < dt * 8) {
@@ -938,11 +938,11 @@ const Scena = (() => {
       }
     } else if (p.typ === 'kralove') {
       // Hvězda vpředu, králové za ní, nohy střídají do rytmu.
-      const hx = Math.round(p.x), hy = p.y - 22, r = 1 + (S.puls > 0.5 ? 1 : 0);
+      const hx = Math.round(p.x), hy = p.y - 14, r = 2 + (S.puls > 0.5 ? 1 : 0);
       ctx.fillStyle = C.zluta;
       ctx.fillRect(hx - r, hy, 2 * r + 1, 1); ctx.fillRect(hx, hy - r, 1, 2 * r + 1);
       ctx.fillStyle = C.bila; ctx.fillRect(hx, hy, 1, 1);
-      p.clenove.forEach((c, i) => kresliSprite(KRALOVE[i][(f + i) % 2], p.x + p.smer * c.dx - 3, p.y, 1, zrc));
+      p.clenove.forEach((c, i) => kresliSprite(KRALOVE[i][(f + i) % 2], p.x + p.smer * c.dx - 7, p.y, 2, zrc));   // dvojnásobná velikost
     } else if (p.typ === 'lodicky') {
       p.clenove.forEach((c, i) => {
         const x = Math.round(p.x + p.smer * c.dx - 4), y = p.y + c.dy + Math.round(Math.sin(t * 1.5 + c.ph) * 1.5);
