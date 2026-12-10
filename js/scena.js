@@ -25,6 +25,7 @@ const Scena = (() => {
     roucho: [150, 100, 60], volek: [160, 110, 70],
     skorapka: [150, 100, 50], skorapkaTm: [100, 62, 30], olovo: [190, 195, 210],
     kurka: [220, 160, 70], kurkaTm: [170, 110, 40], mandle: [245, 230, 200],
+    cibulak: [40, 80, 180], polevka: [150, 170, 60], hrasek: [100, 130, 40], salat: [240, 225, 170],
   };
   const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
   const u32 = c => ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
@@ -192,6 +193,33 @@ const Scena = (() => {
     '..VVV..',
   ], { V: C.modra, v: C.bila });
 
+  // Hrachová polévka s osmaženými kostičkami v cibulákové míse.
+  const POLEVKA = sprite([
+    '...WWWWWWWWWWWWWWW...',
+    '.WWPPPPPPPPPPPPPPPWW.',
+    'WWPPkPPpPPPkPPpPPPPWW',
+    'WWPPPPkPPpPPPPkPPPPWW',
+    '.WWPPPPPPPPPPPPPPPWW.',
+    'BWWWBWWWBWWWBWWWBWWWB',
+    '.WBWWWBWWWBWWWBWWWBW.',
+    '..WWBWWWBWWWBWWWBWW..',
+    '...WWWWWWWWWWWWWWW...',
+    '.....BBBBBBBBBBB.....',
+  ], { W: C.bila, B: C.cibulak, P: C.polevka, p: C.hrasek, k: C.kurka });
+
+  // Řízek s citronem a bramborový salát (mrkev, okurka) na cibulákovém talíři.
+  const TALIR = sprite([
+    '.....BBBBBBBBBBBBBBB.....',
+    '...BBWWWWWWWWWWWWWWWBB...',
+    '..BWWRRRRRRWWWSSSSSWWWB..',
+    '.BWRRrRRRCCRWSSoSSgSSWWB.',
+    'BWRRRRrRCCCRWSgSSSoSSSSWB',
+    'BWWRRRRRRRRWWSSSSgSSoSSWB',
+    '.BWWRRrRRRWWWWSSSSSSSWWB.',
+    '..BBWWWWWWWWWWWWWWWWWBB..',
+    '....BBBBBBBBBBBBBBBBB....',
+  ], { W: C.bila, B: C.cibulak, R: C.rizek, r: C.rizekTm, C: C.citron, S: C.salat, o: C.oranz, g: C.zelena });
+
   // Uprostřed se střídá po 32 dobách spolu s barvou oblohy.
   // pulz: motiv se na dobu zvětší; hvezda: nad motivem svítí betlémská hvězda s paprsky.
   const STRED = [
@@ -199,6 +227,8 @@ const Scena = (() => {
     { s: SRDCE, m: 3, pulz: true },
     { s: BETLEM, m: 2, pulz: false, hvezda: true },
     { s: VANOCKA, m: 3, pulz: true },
+    { s: POLEVKA, m: 3, pulz: true, para: true },
+    { s: TALIR, m: 3, pulz: true },
   ];
 
   // Tři králové (dary nesou vpředu); dvě polohy nohou.
@@ -461,6 +491,14 @@ const Scena = (() => {
     pohniCastice(dt);
     pohniPrelet(dt, R);
     pohniOlovo(dt);
+    if (STRED[stredI].para) {
+      // pára z polévky: stoupá pořád, na dobu se vyvalí víc
+      const davka = (Math.random() < dt * 6 ? 1 : 0) + (R.uder ? 5 : 0);
+      for (let i = 0; i < davka; i++) {
+        S.castice.push({ x: W / 2 + nahoda(-24, 24), y: H / 2 - 14, vx: nahoda(-3, 3), vy: nahoda(-16, -8), g: -2,
+          zivot: 1.6, max: 1.6, barva: vyber(['bila', 'sedobila']) });
+      }
+    }
   }
 
   // Lití olova: kapka spadne a ztuhne v náhodný tvar, který chvíli zůstane a pak zmizí.
