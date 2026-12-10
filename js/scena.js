@@ -21,7 +21,7 @@ const Scena = (() => {
     zlato: [255, 196, 50], purpura: [150, 70, 190], purpuraSv: [205, 160, 230], kadidlo: [110, 40, 40],
     rizek: [214, 150, 58], rizekTm: [160, 98, 32], citron: [250, 232, 96],
     slama: [220, 190, 90], interier: [46, 28, 22], seda: [150, 150, 160], tmseda: [90, 90, 100],
-    plast: [60, 100, 210], kuze: [255, 200, 160], tmkuze: [150, 95, 60], vlasy: [70, 45, 30],
+    plast: [60, 100, 210], kuze: [255, 200, 160], tmkuze: [92, 56, 34], vlasy: [70, 45, 30],
     roucho: [150, 100, 60], volek: [160, 110, 70],
     skorapka: [150, 100, 50], skorapkaTm: [100, 62, 30], olovo: [190, 195, 210],
     kurka: [220, 160, 70], kurkaTm: [170, 110, 40], mandle: [245, 230, 200],
@@ -277,7 +277,7 @@ const Scena = (() => {
     '.RRRRR.',
     f ? '..RR...' : '.R..R..',
   ], { Z: C.zlato, k: C[kuze], R: C[roucho] }));
-  const KRALOVE = [kral('cervena', 'kuze'), kral('zelena', 'kuze'), kral('fialova', 'tmkuze')];
+  const KRALOVE = [kral('cervena', 'kuze'), kral('zelena', 'kuze'), kral('fialova', 'tmkuze')];   // poslední jde Baltazar;
 
   // Kapr plave doprava; dvě polohy ocasu.
   const KAPR_TELO = [
@@ -767,14 +767,34 @@ const Scena = (() => {
           zivot: 1.5, barva: 'modra', bublina: true });
       }
     } else if (p.typ === 'kralove') {
-      if (Math.random() < dt * 20) {
-        castice({ x: za, y: p.y - 14 + nahoda(-1, 1), vx: nahoda(-3, 3), vy: nahoda(-2, 4), g: 4,
-          zivot: 1.2, barva: vyber(['zluta', 'bila']) });
+      // jiskry odlétají z hlavy komety dozadu
+      if (Math.random() < dt * 25) {
+        castice({ x: p.x + p.smer * 8, y: p.y - 26 + nahoda(-1, 1), vx: -p.smer * nahoda(8, 20), vy: nahoda(-2, 3), g: 2,
+          zivot: 1, barva: vyber(['zluta', 'bila', 'oranz']) });
       }
     } else if (p.typ === 'rizky' && Math.random() < dt * 8) {
       castice({ x: za, y: p.y + 6, vx: nahoda(-4, 4), vy: nahoda(0, 6), g: 20, zivot: 0.8, barva: 'rizekTm' });
     }
     if (p.x < -120 || p.x > W + 120) S.prelet = null;
+  }
+
+  // Kometa: zářivá hlava a ohon proti směru letu, který řídne a mění barvu.
+  function kresliKometu(hx, hy, smer) {
+    const delka = 46 + Math.round(S.puls * 8);
+    for (let k = 1; k < delka; k++) {
+      const f = k / delka, x = hx - smer * k, rozptyl = Math.round(f * 3);
+      for (let d = -rozptyl; d <= rozptyl; d++) {
+        const y = hy + d + Math.round(k * 0.12);           // ohon mírně klesá dozadu
+        if ((f > 0.35 && ((x + y + snimek) & 1)) || (f > 0.7 && ((x * 3 + y) % 4))) continue;
+        ctx.fillStyle = f < 0.2 ? C.bila : f < 0.5 ? C.zluta : C.oranz;
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    const r = 2 + (S.puls > 0.5 ? 1 : 0);
+    ctx.fillStyle = C.zluta;
+    ctx.fillRect(hx - r - 1, hy, 2 * r + 3, 1); ctx.fillRect(hx, hy - r - 1, 1, 2 * r + 3);
+    ctx.fillStyle = C.bila;
+    ctx.fillRect(hx - 1, hy - 1, 3, 3);
   }
 
   const jeziskY = p => p.y + Math.sin(p.x / W * Math.PI * 3) * 18;
@@ -937,11 +957,9 @@ const Scena = (() => {
         kresliSprite(KAPR[(f + (c.ph > 3 ? 1 : 0)) % 2], p.x + p.smer * c.dx - 10, p.y + c.dy + vlnka, 1, zrc);
       }
     } else if (p.typ === 'kralove') {
-      // Hvězda vpředu, králové za ní, nohy střídají do rytmu.
-      const hx = Math.round(p.x), hy = p.y - 14, r = 2 + (S.puls > 0.5 ? 1 : 0);
-      ctx.fillStyle = C.zluta;
-      ctx.fillRect(hx - r, hy, 2 * r + 1, 1); ctx.fillRect(hx, hy - r, 1, 2 * r + 1);
-      ctx.fillStyle = C.bila; ctx.fillRect(hx, hy, 1, 1);
+      // Kometa vede: hlava vpředu nad cestou, ohon se táhne dozadu nad krále.
+      kresliKometu(Math.round(p.x + p.smer * 8), p.y - 26, p.smer);
+      // Králové za ní, nohy střídají do rytmu.
       p.clenove.forEach((c, i) => kresliSprite(KRALOVE[i][(f + i) % 2], p.x + p.smer * c.dx - 7, p.y, 2, zrc));   // dvojnásobná velikost
     } else if (p.typ === 'lodicky') {
       p.clenove.forEach((c, i) => {
