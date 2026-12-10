@@ -53,11 +53,13 @@ const Zvuk = (() => {
       s = await navigator.mediaDevices.getDisplayMedia({
         video: true,
         audio: { ...bezUprav, suppressLocalAudioPlayback: false },
-        preferCurrentTab: true, selfBrowserSurface: 'include', systemAudio: 'include',
+        // Bez preferCurrentTab: ten by v dialogu nabídl jen tuhle kartu a hudba
+        // z jiné karty (YouTube vedle) by vybrat nešla.
+        selfBrowserSurface: 'include', surfaceSwitching: 'include', systemAudio: 'include',
       });
       if (!s.getAudioTracks().length) {
         s.getTracks().forEach(t => t.stop());
-        throw new Error('Ve sdílení chybí zvuk. Vyber tuhle kartu a zapni „Sdílet také zvuk karty“ (Chrome / Edge).');
+        throw new Error('Ve sdílení chybí zvuk. V záložce „Karta Chrome“ vyber kartu, kde hraje hudba, a zapni „Sdílet také zvuk karty“.');
       }
     }
     ctx = ctx || new AudioContext();
