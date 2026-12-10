@@ -46,6 +46,10 @@ const Zvuk = (() => {
     if (typ === 'mic') {
       s = await navigator.mediaDevices.getUserMedia({ audio: bezUprav });
     } else {
+      // Firefox (a Safari) zvuk záložky nesdílí vůbec, jen obraz.
+      if (/firefox/i.test(navigator.userAgent) || !navigator.mediaDevices.getDisplayMedia) {
+        throw new Error('Tenhle prohlížeč zvuk záložky nesdílí. Otevři stránku v Chrome nebo Edge, nebo vyber Mikrofon.');
+      }
       s = await navigator.mediaDevices.getDisplayMedia({
         video: true,
         audio: { ...bezUprav, suppressLocalAudioPlayback: false },
@@ -53,7 +57,7 @@ const Zvuk = (() => {
       });
       if (!s.getAudioTracks().length) {
         s.getTracks().forEach(t => t.stop());
-        throw new Error('Ve sdílení chybí zvuk. Zaškrtni „Sdílet i zvuk záložky“.');
+        throw new Error('Ve sdílení chybí zvuk. Vyber tuhle kartu a zapni „Sdílet také zvuk karty“ (Chrome / Edge).');
       }
     }
     ctx = ctx || new AudioContext();

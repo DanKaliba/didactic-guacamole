@@ -26,6 +26,7 @@ const Scena = (() => {
     skorapka: [150, 100, 50], skorapkaTm: [100, 62, 30], olovo: [190, 195, 210],
     kurka: [220, 160, 70], kurkaTm: [170, 110, 40], mandle: [245, 230, 200],
     rohlik: [240, 215, 160], linecke: [235, 196, 130], dzem: [190, 30, 50],
+    ul: [205, 150, 70], ulTm: [150, 98, 40], krem: [248, 238, 205],
     cibulak: [40, 80, 180], polevka: [150, 170, 60], hrasek: [100, 130, 40], salat: [240, 225, 170],
   };
   const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
@@ -122,9 +123,19 @@ const Scena = (() => {
     '.LLLWLLL.',
     '..LLLLL..',
   ], { L: C.linecke, J: C.dzem, W: C.bila });
+  // Vosí úl: vroubkovaný kornoutek, dole bílý krém.
+  const VOSI_UL = sprite([
+    '..UUU..',
+    '.UuuuU.',
+    '.UUUUU.',
+    'UuuuuuU',
+    'UUUUUUU',
+    'uuuuuuu',
+    'FFFFFFF',
+  ], { U: C.ul, u: C.ulTm, F: C.krem });
   ROHLICEK.cukr = LINECKE.cukr = true;
-  const CUKROVI = [ROHLICEK, LINECKE];
-  const PERNICKY = [SRDCE, PANACEK, PERNIK_HVEZDA, ROHLICEK, LINECKE];
+  const CUKROVI = [ROHLICEK, LINECKE, VOSI_UL];
+  const PERNICKY = [SRDCE, PANACEK, PERNIK_HVEZDA, ...CUKROVI];
 
   const BETLEMSKA = sprite([
     '......Y......',
