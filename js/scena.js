@@ -25,6 +25,7 @@ const Scena = (() => {
     roucho: [150, 100, 60], volek: [160, 110, 70],
     skorapka: [150, 100, 50], skorapkaTm: [100, 62, 30], olovo: [190, 195, 210],
     kurka: [220, 160, 70], kurkaTm: [170, 110, 40], mandle: [245, 230, 200],
+    rohlik: [240, 215, 160], linecke: [235, 196, 130], dzem: [190, 30, 50],
     cibulak: [40, 80, 180], polevka: [150, 170, 60], hrasek: [100, 130, 40], salat: [240, 225, 170],
   };
   const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
@@ -103,7 +104,27 @@ const Scena = (() => {
     '.PWP.PWP.',
     'PP.....PP',
   ], PERNIK);
-  const PERNICKY = [SRDCE, PANACEK, PERNIK_HVEZDA];
+  // Cukroví: vanilkový rohlíček a linecké s marmeládou, obojí pocukrované.
+  const ROHLICEK = sprite([
+    '...RRR...',
+    '.RRWRRWR.',
+    'RRR...RRR',
+    'RW.....WR',
+    '.R.....R.',
+  ], { R: C.rohlik, W: C.bila });
+  const LINECKE = sprite([
+    '..LLLLL..',
+    '.LWLLLWL.',
+    'LLLLJLLLL',
+    'LLLJJJLLL',
+    'LWLJJJLWL',
+    'LLLLJLLLL',
+    '.LLLWLLL.',
+    '..LLLLL..',
+  ], { L: C.linecke, J: C.dzem, W: C.bila });
+  ROHLICEK.cukr = LINECKE.cukr = true;
+  const CUKROVI = [ROHLICEK, LINECKE];
+  const PERNICKY = [SRDCE, PANACEK, PERNIK_HVEZDA, ROHLICEK, LINECKE];
 
   const BETLEMSKA = sprite([
     '......Y......',
@@ -324,7 +345,7 @@ const Scena = (() => {
   let cv, ctx, W, H, obr, buf, lvl, vzd, bay, retPlatno, zarovky, kadidla, jmeli;
   let t = 0, snimek = 0, schema = 0, stredI = 0, posledniR = null;
   const S = {
-    olovo: null, kolotoc: null, barborky: [],
+    olovo: null, kolotoc: null, barborky: [], sypani: [],
     zablesk: 0, barvaZablesku: 'cervena', puls: 0,
     hvezdy: [], vlocky: [], castice: [], noty: [], kour: [], pernicky: [], prelet: null,
   };
@@ -369,7 +390,7 @@ const Scena = (() => {
       x: nahoda(0, W), y: nahoda(0, H), v: nahoda(6, 18), ph: nahoda(0, 6.3),
       drift: nahoda(2, 8), typ: Math.random() < 0.12 ? 2 : (Math.random() < 0.5 ? 1 : 0),
     }));
-    if (!S.pernicky.length) S.pernicky = Array.from({ length: Math.max(4, Math.round(W / 60)) }, (_, j) => {
+    if (!S.pernicky.length) S.pernicky = Array.from({ length: Math.max(5, Math.round(W / 40)) }, (_, j) => {
       const p = { s: PERNICKY[j % PERNICKY.length], vx: nahoda(-4, 4), vy: nahoda(-3, 3), ph: nahoda(0, 6.3) };
       do { p.x = nahoda(16, W - 28); p.y = nahoda(16, H - 28); } while (veStredu(p));
       return p;
@@ -435,6 +456,22 @@ const Scena = (() => {
     }
   }
 
+  // Sypání cukroví: hrst rohlíčků a lineckých spadne přes strop, na dobu se převrací.
+  function nasypCukrovi() {
+    for (let i = 0; i < 10; i++) {
+      S.sypani.push({ s: vyber(CUKROVI), x: nahoda(10, W - 20), y: nahoda(-60, -10), vy: nahoda(18, 32), ph: i });
+    }
+  }
+
+  function pohniSypani(dt) {
+    for (const c of S.sypani) { c.y += c.vy * dt; c.x += Math.sin(t * 2 + c.ph) * 6 * dt; }
+    S.sypani = S.sypani.filter(c => c.y < H + 10);
+  }
+
+  function kresliSypani(R) {
+    for (const c of S.sypani) kresliSprite(c.s, c.x, c.y, 1, (R.pocetUderu + c.ph) % 2 === 0);
+  }
+
   // Kolotoč: perníčky se na 16 dob seřadí do kruhu kolem středu a točí se s rytmem.
   function spustKolotoc() {
     S.kolotoc = { uhel: 0, dob: 16 };
@@ -491,6 +528,7 @@ const Scena = (() => {
     pohniCastice(dt);
     pohniPrelet(dt, R);
     pohniOlovo(dt);
+    pohniSypani(dt);
     if (STRED[stredI].para) {
       // pára z polévky: stoupá pořád, na dobu se vyvalí víc
       const davka = (Math.random() < dt * 6 ? 1 : 0) + (R.uder ? 5 : 0);
@@ -559,6 +597,12 @@ const Scena = (() => {
     }
     if (!S.olovo && R.pocetUderu % 32 === 16 && Math.random() < 0.6) liOlovo();
     barborkyNaDobu(R);
+    // pocukrované cukroví na dobu opráší cukr
+    for (const p of S.pernicky) if (p.s.cukr) {
+      for (let i = 0; i < 2; i++) S.castice.push({ x: p.x + nahoda(1, p.s.w - 1), y: p.y + p.s.h, vx: nahoda(-3, 3), vy: nahoda(4, 10),
+        g: 10, zivot: 0.8, max: 0.8, barva: 'bila' });
+    }
+    if (R.pocetUderu % 64 === 48 && R.energie > 0.3) nasypCukrovi();
     if (S.kolotoc && --S.kolotoc.dob <= 0) {
       // konec kolotoče: perníčky se rozletí ven
       for (const p of S.pernicky) {
@@ -960,6 +1004,7 @@ const Scena = (() => {
     kresliSnih();
     kresliNoty();
     kresliBarborky();
+    kresliSypani(R);
     kresliOlovo();
     kresliPrelet(R);
     kresliCastice();
@@ -970,6 +1015,7 @@ const Scena = (() => {
   // Ladění: ?prelet=kapri|jezisek|kralove|rizky vypustí přelet doprostřed, ?motiv=0..2 zvolí střed.
   function ladeni({ prelet, motiv, olovo, kolotoc }, R) {
     if (kolotoc) spustKolotoc();
+    if (prelet === 'cukrovi') { nasypCukrovi(); S.sypani.forEach(c => { c.y += 60; }); return; }
     if (motiv !== null && STRED[motiv]) { stredI = motiv; schema = motiv % SCHEMATA.length; }
     if (olovo) while (!S.olovo) liOlovo();
     if (prelet && DOB_PRELETU[prelet]) {
