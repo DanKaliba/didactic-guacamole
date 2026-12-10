@@ -38,6 +38,6 @@ Klávesy: **H** skrýt panel, **F** celá obrazovka, **T** ťukat tempo, **N** d
 - `js/scena.js`: kreslení, sprity jsou přímo v kódu jako řádky znaků
 - `js/prehravac.js`: YouTube IFrame API
 - `js/main.js`: panel, klávesy, smyčka; `?test=3` odsimuluje 3 s dema a zastaví se,
-  `&motiv=0..3` (jablko, srdce, betlém, vánočka), `&prelet=kapri|jezisek|kralove|rizky|lodicky|strevic`,
+  `&motiv=0..3` (jablko, srdce, betlém, vánočka), `&prelet=kapri|jezisek|kralove|kolednici|andel|bezkar|rizky|lodicky|strevic|cukrovi`,
   `&olovo`, `&panel`.
   Demo má každých 64 dob 8 dob ticha (`?test=30` ho ukáže).

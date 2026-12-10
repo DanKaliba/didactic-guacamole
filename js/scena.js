@@ -2,9 +2,9 @@
 // Scéna: české Vánoce v 8bit, dělané na promítání na strop.
 // Kreslí se do malého plátna (výška 180 px) a prohlížeč ho zvětší bez vyhlazení.
 //
-// Vrstvy: noční obloha s ditheringem a záblesky, hvězdy, purpura z kadidel, uprostřed
-// rozkrojené jablko / perníkové srdce / betlémská hvězda, plující perníčky, sníh, noty z Rybovky,
-// přelety (kapři, Ježíškovo světýlko se zvonečkem, řízky), prskavky, jmelí a girlanda.
+// Promítá se na strop, lidé se dívají ze všech stran: uprostřed motiv (jablko, perník, betlém, …),
+// kolem dokola sněhový prstenec, po kterém chodí průvody nohama ven a hlavou ke středu
+// (Tři králové za kometou, koledníci, běžkaři, anděl s troubou, kapři, Ježíšek…). Sníh padá od středu ven.
 const Scena = (() => {
   const VYSKA = 180;
 
@@ -36,10 +36,11 @@ const Scena = (() => {
 
   const BAREVNE = ['cervena', 'zluta', 'zelena', 'modra', 'ruzova', 'oranz', 'fialova'];
   // Pozadí: trojice od okraje ke středu. Mění se po 32 dobách.
+  // Světlé tóny: světlo se od stropu odráží do místnosti a má ji osvětlit.
   const SCHEMATA = [
-    [[8, 10, 30], [20, 24, 64], [38, 48, 110]],     // modrá noc
-    [[16, 6, 28], [46, 16, 72], [86, 34, 120]],     // purpura
-    [[4, 16, 14], [10, 46, 34], [22, 86, 56]],      // jmelí
+    [[70, 105, 175], [125, 165, 225], [190, 215, 250]],   // zimní modrá
+    [[120, 75, 160], [175, 125, 215], [230, 195, 245]],   // purpura
+    [[50, 120, 90], [95, 175, 125], [175, 225, 180]],     // jmelí
   ].map(s => s.map(u32));
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
@@ -215,15 +216,96 @@ const Scena = (() => {
   const STREVIC_MAPA = { K: C.cervena, S: C.cerna };
   const STREVIC = [sprite(STREVIC_RADKY, STREVIC_MAPA), sprite([...STREVIC_RADKY].reverse(), STREVIC_MAPA)];
 
-  const DZBAN = sprite([
-    '..VVV..',
-    '...V...',
-    '..VVV..',
-    '.VVVVV.',
-    '.VvVVV.',
-    '.VVVVV.',
-    '..VVV..',
-  ], { V: C.modra, v: C.bila });
+  // Běžkař: dvě polohy (skluz a odpich), jede doprava.
+  const BEZKAR_MAPA = { C: C.zelena, k: C.kuze, J: C.cervena, N: C.tmseda, H: C.seda, L: C.hneda };
+  const BEZKAR = [[
+    '....CC......',
+    '...CCCC.....',
+    '....kkk.....',
+    '....kk......',
+    '...JJJJ.....',
+    '..JJJJJJ....',
+    '.HJ.JJJ.J...',
+    'H...JJJ..J..',
+    'H...NNN...H.',
+    '...NN.NN..H.',
+    '..NN...NN.H.',
+    '.NN.....NN..',
+    'LLLLLLL.....',
+    '...LLLLLLLLL',
+  ], [
+    '....CC......',
+    '...CCCC.....',
+    '....kkk.....',
+    '....kk......',
+    '...JJJJ.....',
+    '...JJJJJ....',
+    '...JJJJ.J...',
+    '..HJJJJ.J...',
+    '..H.NNN..H..',
+    '..H.NNN..H..',
+    '..H..NN..H..',
+    '.....NN.....',
+    '..LLLLLLLL..',
+    '...LLLLLLLLL',
+  ]].map(r => sprite(r, BEZKAR_MAPA));
+
+  // Anděl s troubou ohlašuje narození Ježíška; křídla mávají do rytmu.
+  const ANDEL_MAPA = { Z: C.zlato, j: C.slama, k: C.kuze, T: C.zluta, W: C.bila, R: C.modra };
+  const ANDEL = [[
+    '....ZZZZZ.........',
+    '.....jjj..........',
+    'W...jkkk.......TT.',
+    'WW..jkkkTTTTTTTTT.',
+    'WWW..kk.kk.....TT.',
+    'WWWW.RRRR.........',
+    '.WWWWRRRRR........',
+    '..WWWRRRRR........',
+    '....RRRRRR........',
+    '....RRRRRRR.......',
+    '...RRRRRRRR.......',
+    '..RRRRRRRRR.......',
+    '.RRRRRRRRR........',
+  ], [
+    '....ZZZZZ.........',
+    '.....jjj..........',
+    '....jkkk.......TT.',
+    '....jkkkTTTTTTTTT.',
+    '.....kk.kk.....TT.',
+    '..WW.RRRR.........',
+    'WWWWWRRRRR........',
+    'WWWWWRRRRR........',
+    '.WW.RRRRRR........',
+    '....RRRRRRR.......',
+    '...RRRRRRRR.......',
+    '..RRRRRRRRR.......',
+    '.RRRRRRRRR........',
+  ]].map(r => sprite(r, ANDEL_MAPA));
+
+  // Koledníci: děti v čepicích se zpěvníkem; dvě polohy nohou.
+  const kolednik = (cepice, kabat) => [0, 1].map(f => sprite([
+    '...B....',
+    '..CCC...',
+    '.CCCCC..',
+    '..kkk...',
+    '..kkk...',
+    '.SSSSS..',
+    '.JJJJJKK',
+    'JJJJJJKK',
+    '.JJJJJ..',
+    '.JJJJJ..',
+    f ? '..NN....' : '..N.N...',
+    f ? '..NN....' : '.NN.NN..',
+  ], { B: C.bila, C: C[cepice], k: C.kuze, S: C.zluta, J: C[kabat], K: C.bila, N: C.tmseda }));
+  const KOLEDNICI = [kolednik('cervena', 'zelena'), kolednik('modra', 'cervena'), kolednik('zelena', 'fialova')];
+
+  // Písmo 3×5 na stuhu za andělem.
+  const PISMO = {
+    N: '101111111101101', A: '010101111101101', R: '110101110101101', O: '010101101101010',
+    D: '110101101101110', I: '111010010010111', L: '100100100100111', S: '011100010001110',
+    E: '111100110100111', '!': '010010010000010', ' ': '000000000000000',
+  };
+  const VZKAZ = 'NARODIL SE!';
 
   // Hrachová polévka s osmaženými kostičkami v cibulákové míse.
   const POLEVKA = sprite([
@@ -353,10 +435,10 @@ const Scena = (() => {
     '.HHH.',
   ], { K: C.kadidlo, H: C.hneda });
 
-  let cv, ctx, W, H, obr, buf, lvl, vzd, bay, retPlatno, zarovky, kadidla, jmeli;
+  let cv, ctx, W, H, obr, buf, lvl, vzd, bay, retPlatno, zarovky, kadidla, jmeli, zavej, zavejPlatno;
   let t = 0, snimek = 0, schema = 0, stredI = 0, posledniR = null;
   const S = {
-    olovo: null, kolotoc: null, barborky: [], sypani: [],
+    olovo: null, kolotoc: null, sypani: [],
     zablesk: 0, barvaZablesku: 'cervena', puls: 0,
     hvezdy: [], vlocky: [], castice: [], noty: [], kour: [], pernicky: [], prelet: null,
   };
@@ -414,63 +496,44 @@ const Scena = (() => {
       return p;
     });
     kadidla = [{ x: 16, y: H - 22 }, { x: W - 21, y: H - 22 }];
-    // Po změně velikosti (celá obrazovka) nechat rozkvetlé stejný počet pupenů.
-    const kvetlo = S.barborky.map(b => b.pupeny.filter(p => p.kvet > 0).length);
-    S.barborky = [Math.round(W * 0.3), Math.round(W * 0.7)].map((x, i) => {
-      const b = postavBarborku(x, H - 20);
-      b.pupeny.slice(0, kvetlo[i] || 0).forEach(p => { p.kvet = 1; });
-      return b;
-    });
-    jmeli = [{ x: Math.round(W * 0.22), delka: 10 }, { x: Math.round(W * 0.78), delka: 6 }];
+    // Jmelí visí od všech čtyř okrajů směrem ke středu (u = otočení, místní "dolů" míří dovnitř).
+    jmeli = [
+      { x: Math.round(W * 0.3), y: 0, u: 0, delka: 10 }, { x: Math.round(W * 0.7), y: H, u: Math.PI, delka: 10 },
+      { x: 0, y: Math.round(H * 0.5), u: -Math.PI / 2, delka: 8 }, { x: W, y: Math.round(H * 0.5), u: Math.PI / 2, delka: 8 },
+    ];
+    postavZavej();
     postavRet();
   }
 
-  // Barborka: třešňové větvičky ve džbánku. Na každou dobu rozkvete jeden pupen;
-  // když kvete všechno, okvětí opadá a začne se znovu.
-  function postavBarborku(x, y) {
-    const vetvicky = [], pupeny = [];
-    const vetev = (x0, y0, uhel, delka, hloubka) => {
-      let x1 = x0, y1 = y0;
-      for (let i = 0; i < delka; i++) {
-        x1 += Math.cos(uhel); y1 += Math.sin(uhel);
-        uhel += nahoda(-0.12, 0.12);
-        vetvicky.push([Math.round(x1), Math.round(y1)]);
-        if (i > 4 && i % 4 === 0) pupeny.push({ x: Math.round(x1 + nahoda(-2, 2)), y: Math.round(y1 + nahoda(-2, 1)), kvet: 0 });
-        if (hloubka > 0 && i === Math.round(delka * 0.5)) vetev(x1, y1, uhel + vyber([-0.6, 0.6]), delka * 0.55, hloubka - 1);
-      }
-      pupeny.push({ x: Math.round(x1), y: Math.round(y1) - 1, kvet: 0 });
-    };
-    for (const u of [-2.0, -1.6, -1.2]) vetev(x, y, u + nahoda(-0.1, 0.1), nahoda(22, 32), 1);
-    return { x, y, vetvicky, pupeny, plnoOd: -1 };
+  // ---- dráha dokola: promítá se na strop, lidé se dívají ze všech stran ----
+  // Elipsa podél okrajů; postavy na ní stojí nohama ven a hlavou ke středu.
+  const poloosy = k => [(W / 2 - 16) * k, (H / 2 - 12) * k];
+  function naDraze(th, k) {
+    const [a, b] = poloosy(k);
+    return { x: W / 2 + Math.cos(th) * a, y: H / 2 + Math.sin(th) * b,
+      u: Math.atan2(a * Math.sin(th), b * Math.cos(th)) - Math.PI / 2 };
   }
-
-  function barborkyNaDobu(R) {
-    for (const b of S.barborky) {
-      const zavrene = b.pupeny.filter(p => p.kvet === 0);
-      if (zavrene.length) vyber(zavrene).kvet = 0.01;
-      else if (b.plnoOd < 0) b.plnoOd = R.pocetUderu;
-      else if (R.pocetUderu - b.plnoOd >= 16) {
-        for (const p of b.pupeny) {
-          castice({ x: p.x, y: p.y, vx: nahoda(-6, 6), vy: nahoda(2, 10), g: 6, zivot: 2, barva: vyber(['bila', 'ruzova']) });
-          p.kvet = 0;
-        }
-        b.plnoOd = -1;
-      }
-    }
+  // Kreslí v místních souřadnicích: počátek na dráze, +y míří ven (k "zemi"), −x po směru θ.
+  function naDrazeKresli(o, fn) {
+    ctx.save(); ctx.translate(Math.round(o.x), Math.round(o.y)); ctx.rotate(o.u); fn(); ctx.restore();
   }
+  // Místní bod / rychlost → obrazovka.
+  const doSveta = (o, lx, ly) => ({ x: o.x + lx * Math.cos(o.u) - ly * Math.sin(o.u), y: o.y + lx * Math.sin(o.u) + ly * Math.cos(o.u) });
+  const vektor = (o, lx, ly) => ({ vx: lx * Math.cos(o.u) - ly * Math.sin(o.u), vy: lx * Math.sin(o.u) + ly * Math.cos(o.u) });
 
-  function kresliBarborky() {
-    for (const b of S.barborky) {
-      ctx.fillStyle = C.hneda;
-      for (const [x, y] of b.vetvicky) ctx.fillRect(x, y, 1, 1);
-      for (const p of b.pupeny) {
-        if (p.kvet === 0) { ctx.fillStyle = C.kadidlo; ctx.fillRect(p.x, p.y, 1, 1); continue; }
-        ctx.fillStyle = C.bila;
-        if (p.kvet > 0.5) { ctx.fillRect(p.x - 1, p.y, 3, 1); ctx.fillRect(p.x, p.y - 1, 1, 3); }
-        ctx.fillStyle = p.kvet > 0.5 ? C.ruzova : C.bila;
-        ctx.fillRect(p.x, p.y, 1, 1);
-      }
-      kresliSprite(DZBAN, b.x - 3, b.y);
+  // Sněhový prstenec: zem, po které chodí průvody (vnitřní okraj = přesně dráha).
+  function postavZavej() {
+    const [a, b] = poloosy(1);
+    zavejPlatno = document.createElement('canvas');
+    zavejPlatno.width = W; zavejPlatno.height = H;
+    const zc = zavejPlatno.getContext('2d');
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const dx = (x - W / 2) / a, dy = (y - H / 2) / b, e = Math.hypot(dx, dy), th = Math.atan2(dy, dx);
+      const tl = 0.07 + 0.025 * Math.sin(th * 5) + 0.015 * Math.sin(th * 11 + 1);
+      if (e < 1 || e > 1 + tl) continue;
+      const okraj = e > 1 + tl - 0.02;
+      zc.fillStyle = okraj || bay[y * W + x] > 0.88 ? C.sedobila : C.bila;
+      zc.fillRect(x, y, 1, 1);
     }
   }
 
@@ -541,7 +604,6 @@ const Scena = (() => {
     for (const h of S.hvezdy) h.blesk = Math.max(0, h.blesk - dt * 3);
     pohniSnih(dt, R);
     pohniPernicky(dt, R);
-    for (const b of S.barborky) for (const p of b.pupeny) if (p.kvet > 0 && p.kvet < 1) p.kvet = Math.min(1, p.kvet + dt * 2);
     pohniKour(dt, R);
     pohniNoty(dt);
     pohniCastice(dt);
@@ -615,7 +677,7 @@ const Scena = (() => {
       stredI = (stredI + 1) % STRED.length;
     }
     if (!S.olovo && R.pocetUderu % 32 === 16 && Math.random() < 0.6) liOlovo();
-    barborkyNaDobu(R);
+    if (S.prelet) preletNaDobu(R);
     // pocukrované cukroví na dobu opráší cukr
     for (const p of S.pernicky) if (p.s.cukr) {
       for (let i = 0; i < 2; i++) castice({ x: p.x + nahoda(1, p.s.w - 1), y: p.y + p.s.h, vx: nahoda(-3, 3), vy: nahoda(4, 10),
@@ -636,14 +698,20 @@ const Scena = (() => {
     if (!S.prelet && R.pocetUderu % 16 === 0 && Math.random() < 0.7) vypustPrelet(R);
   }
 
+  // Sníh padá od středu ven: pro každého diváka pod stropem "dolů" k němu.
   function pohniSnih(dt, R) {
-    const vitr = Math.sin(t * 0.1) * 5;
     const rych = (0.4 + R.bpm / 150) * (0.5 + R.energie) * (1 + S.puls * 0.8);
+    const [a, b] = poloosy(1);
     for (const v of S.vlocky) {
-      v.y += v.v * rych * dt;
-      v.x += (Math.sin(t * 0.8 + v.ph) * v.drift + vitr) * dt;
-      if (v.y > H + 2) { v.y = -2; v.x = nahoda(0, W); }
-      if (v.x < -2) v.x += W + 4; else if (v.x > W + 2) v.x -= W + 4;
+      const dx = v.x - W / 2, dy = v.y - H / 2, d = Math.hypot(dx, dy) || 1;
+      const kyv = Math.sin(t * 0.8 + v.ph) * v.drift;
+      v.x += (dx / d * v.v * rych - dy / d * kyv) * dt;
+      v.y += (dy / d * v.v * rych + dx / d * kyv) * dt;
+      // na sněhovém prstenci vločka "dopadne" a znovu se objeví blíž středu
+      if (Math.hypot((v.x - W / 2) / a, (v.y - H / 2) / b) > 1.02) {
+        const th = nahoda(0, Math.PI * 2), r = nahoda(0.15, 0.6);
+        v.x = W / 2 + Math.cos(th) * a * r; v.y = H / 2 + Math.sin(th) * b * r;
+      }
     }
   }
 
@@ -689,13 +757,16 @@ const Scena = (() => {
     promaz(S.kour, k => k.zivot < k.max);
   }
 
-  // Noty z Rybovky vyletují od okraje na nástupy.
-  function vypustNotu() {
-    S.noty.push({ s: vyber(NOTY), x: nahoda(20, W - 25), y: H - 14, vy: nahoda(-22, -12), ph: nahoda(0, 6.3), zivot: 0, max: nahoda(2.5, 4) });
+  // Noty z Rybovky vyletují ze sněhového prstence ke středu na nástupy.
+  function vypustNotu(x, y) {
+    if (x === undefined) ({ x, y } = naDraze(nahoda(0, Math.PI * 2), 1));
+    const d = Math.hypot(W / 2 - x, H / 2 - y) || 1, v = nahoda(12, 22);
+    S.noty.push({ s: vyber(NOTY), x: x - 2, y: y - 3, vx: (W / 2 - x) / d * v, vy: (H / 2 - y) / d * v,
+      ph: nahoda(0, 6.3), zivot: 0, max: nahoda(2, 3.2) });
   }
 
   function pohniNoty(dt) {
-    for (const n of S.noty) { n.zivot += dt; n.y += n.vy * dt; n.x += Math.sin(t * 3 + n.ph) * 10 * dt; }
+    for (const n of S.noty) { n.zivot += dt; n.y += n.vy * dt; n.x += (n.vx + Math.sin(t * 3 + n.ph) * 10) * dt; }
     promaz(S.noty, n => n.zivot < n.max);
   }
 
@@ -720,64 +791,70 @@ const Scena = (() => {
     }
   }
 
-  // Přelety přes strop: kapři, Ježíškovo světýlko, Tři králové za hvězdou, nebo (vzácně) řízky.
-  // Lodičky ze skořápek plují pomalu, střevíc přeletí obloukem a otáčí se na dobu.
-  const DOB_PRELETU = { kapri: 24, jezisek: 16, kralove: 32, rizky: 16, lodicky: 40, strevic: 8 };
-  function vypustPrelet(R, typ = vyber(['kapri', 'kapri', 'kapri', 'jezisek', 'jezisek', 'kralove', 'kralove',
-    'lodicky', 'lodicky', 'strevic', 'rizky'])) {
-    const smer = Math.random() < 0.5 ? 1 : -1;
-    const trvani = DOB_PRELETU[typ] * 60 / R.bpm;
-    if (typ === 'lodicky' || typ === 'strevic') {
-      const lodicky = typ === 'lodicky';
-      S.prelet = {
-        typ, smer, x: smer > 0 ? -20 : W + 20, rych: (W + 140) / trvani,
-        y: lodicky ? Math.round(nahoda(H * 0.6, H - 30)) : H - 30,
-        clenove: lodicky ? [0, 1, 2, 3].map(i => ({ dx: -i * 22, dy: Math.round(nahoda(-6, 6)), ph: nahoda(0, 6.3) })) : [],
-      };
-      return;
-    }
-    const clenu = typ === 'kapri' ? 1 + Math.floor(Math.random() * 3) : typ === 'jezisek' ? 1 : 3;
-    if (typ === 'kralove') {
-      S.prelet = {
-        typ, smer, x: smer > 0 ? -20 : W + 20, y: Math.round(nahoda(H * 0.3, H - 50)), rych: (W + 120) / trvani,
-        clenove: [0, 1, 2].map(i => ({ dx: -i * 20 - 24, dy: 0, ph: i })),
-      };
-      return;
-    }
+  // Průvody a přelety obcházejí strop dokola po elipse (k = poloměr dráhy, 1 = po sněhu).
+  // Za dobu přeletu udělají celé kolo; členové jdou za sebou s rozestupem v px.
+  const DOB_PRELETU = { kapri: 24, jezisek: 16, kralove: 32, rizky: 16, lodicky: 40, strevic: 8, bezkar: 20, andel: 24, kolednici: 32 };
+  const DRAHY = {
+    kapri: { k: 0.78, mezera: 26 }, jezisek: { k: 0.72, clenu: 1 }, kralove: { k: 1, mezera: 20, clenu: 3 },
+    rizky: { k: 0.82, mezera: 18 }, lodicky: { k: 1, mezera: 22, clenu: 4 }, strevic: { k: 1, clenu: 1 },
+    bezkar: { k: 1, mezera: 40, clenu: 2 }, andel: { k: 0.92, clenu: 1 }, kolednici: { k: 1, mezera: 18, clenu: 3 },
+  };
+  function vypustPrelet(R, typ = vyber(['kapri', 'kapri', 'jezisek', 'jezisek', 'kralove', 'kralove', 'kolednici', 'kolednici',
+    'andel', 'andel', 'bezkar', 'bezkar', 'lodicky', 'strevic', 'rizky'])) {
+    const d = DRAHY[typ];
+    const clenu = d.clenu || 1 + Math.floor(Math.random() * 3);
+    const [a, b] = poloosy(d.k);
+    const rozestup = (d.mezera || 0) / ((a + b) / 2);           // px → úhel
     S.prelet = {
-      typ, smer, x: smer > 0 ? -40 : W + 40, y: Math.round(nahoda(30, H - 50)), rych: (W + 120) / trvani,
-      clenove: Array.from({ length: clenu }, (_, i) => ({ dx: -i * 26 + nahoda(-4, 4), dy: (i % 2 ? 1 : -1) * i * 9, ph: nahoda(0, 6.3) })),
+      typ, smer: Math.random() < 0.5 ? 1 : -1, k: d.k, th0: nahoda(0, Math.PI * 2), usel: 0,
+      om: Math.PI * 2 / (DOB_PRELETU[typ] * 60 / R.bpm),
+      clenove: Array.from({ length: clenu }, (_, i) => ({ dth: -i * rozestup, ph: nahoda(0, 6.3),
+        dk: typ === 'kapri' || typ === 'rizky' ? nahoda(-0.1, 0.1) : 0 })),
     };
+  }
+
+  // Poloha člena: úhel na elipse a poloměr (střevíc letí obloukem ke středu a zpět).
+  function polohaClena(p, c) {
+    let k = p.k + c.dk;
+    if (p.typ === 'strevic') k -= 0.55 * Math.sin(Math.min(1, p.usel / (Math.PI * 2)) * Math.PI);
+    return naDraze(p.th0 + p.smer * (p.usel + c.dth), k);
   }
 
   function pohniPrelet(dt, R) {
     const p = S.prelet;
     if (!p) return;
-    p.x += p.smer * p.rych * dt;
-    const za = p.x - p.smer * 6;
-    if (p.typ === 'jezisek') {
-      const y = jeziskY(p);
-      for (let i = 0; i < 3; i++) if (Math.random() < dt * 40) {
-        castice({ x: za + nahoda(-2, 2), y: y + nahoda(-2, 2), vx: nahoda(-6, 6), vy: nahoda(-4, 8), g: 8,
-          zivot: 1, barva: vyber(['zlato', 'zluta', 'bila']) });
+    p.usel += p.om * dt;
+    if (p.usel > Math.PI * 2) { S.prelet = null; return; }
+    const vpred = -p.smer;                                       // místní směr chůze
+    p.clenove.forEach((c, i) => {
+      const o = polohaClena(p, c);
+      const cast = (lx, ly, vlx, vly, zivot, barva, extra) => {
+        castice({ ...doSveta(o, lx, ly), ...vektor(o, vlx, vly), g: 0, zivot, barva, ...extra });
+      };
+      if (p.typ === 'jezisek') {
+        if (Math.random() < dt * 60) cast(-vpred * 6 + nahoda(-2, 2), -10 + nahoda(-2, 2), nahoda(-6, 6), nahoda(2, 10), 1, vyber(['zlato', 'zluta', 'bila']));
+      } else if (p.typ === 'kapri') {
+        if (Math.random() < dt * 2) cast(vpred * 10, -8, nahoda(-2, 2), nahoda(-10, -6), 1.5, 'modra', { bublina: true });
+      } else if (p.typ === 'kralove' && i === 0) {
+        if (Math.random() < dt * 25) cast(vpred * 14, -40 + nahoda(-1, 1), -vpred * nahoda(8, 20), nahoda(-2, 3), 1, vyber(['zluta', 'bila', 'oranz']));
+      } else if (p.typ === 'rizky') {
+        if (Math.random() < dt * 3) cast(-vpred * 6, -2, nahoda(-4, 4), nahoda(4, 10), 0.8, 'rizekTm');
+      } else if (p.typ === 'bezkar') {
+        if (Math.random() < dt * 14) cast(-vpred * 12, -1, -vpred * nahoda(6, 14), nahoda(-8, -2), 0.7, vyber(['bila', 'sedobila']));
+      } else if (p.typ === 'andel') {
+        if (Math.random() < dt * 20) cast(vpred * 16, -19, vpred * nahoda(6, 16), nahoda(-4, 4), 0.8, vyber(['zluta', 'zlato']));
       }
-    } else if (p.typ === 'kapri') {
-      for (const c of p.clenove) if (Math.random() < dt * 2) {
-        castice({ x: p.x + p.smer * (c.dx + 20), y: p.y + c.dy + 3, vx: nahoda(-2, 2), vy: nahoda(-10, -6), g: -3,
-          zivot: 1.5, barva: 'modra', bublina: true });
-      }
-    } else if (p.typ === 'kralove') {
-      // jiskry odlétají z hlavy komety dozadu
-      if (Math.random() < dt * 25) {
-        castice({ x: p.x + p.smer * 8, y: p.y - 26 + nahoda(-1, 1), vx: -p.smer * nahoda(8, 20), vy: nahoda(-2, 3), g: 2,
-          zivot: 1, barva: vyber(['zluta', 'bila', 'oranz']) });
-      }
-    } else if (p.typ === 'rizky' && Math.random() < dt * 8) {
-      castice({ x: za, y: p.y + 6, vx: nahoda(-4, 4), vy: nahoda(0, 6), g: 20, zivot: 0.8, barva: 'rizekTm' });
-    }
-    if (p.x < -120 || p.x > W + 120) S.prelet = null;
+    });
   }
 
+  // Na dobu: anděl troubí a koledníci zpívají (noty letí ke středu).
+  function preletNaDobu(R) {
+    const p = S.prelet;
+    if (p.typ !== 'andel' && p.typ !== 'kolednici') return;
+    const c = vyber(p.clenove), o = polohaClena(p, c);
+    const kde = p.typ === 'andel' ? doSveta(o, -p.smer * 16, -19) : doSveta(o, 0, -26);
+    if (S.noty.length < 20) vypustNotu(kde.x, kde.y);
+  }
   // Kometa: zářivá hlava a ohon proti směru letu, který řídne a mění barvu.
   function kresliKometu(hx, hy, smer) {
     const delka = 46 + Math.round(S.puls * 8);
@@ -797,7 +874,6 @@ const Scena = (() => {
     ctx.fillRect(hx - 1, hy - 1, 3, 3);
   }
 
-  const jeziskY = p => p.y + Math.sin(p.x / W * Math.PI * 3) * 18;
 
   // ---------------- kreslení ----------------
 
@@ -822,7 +898,7 @@ const Scena = (() => {
 
   function kresliPozadi(R) {
     const pal = SCHEMATA[schema], fc = U[S.barvaZablesku], z = S.zablesk;
-    const jas = 0.1 + R.energie * 0.6;
+    const jas = 0.6 + R.energie * 0.5;
     for (let i = 0, n = buf.length; i < n; i++) {
       const b = bay[i];
       if (z * (1 - vzd[i] * 0.6) > b) { buf[i] = fc; continue; }
@@ -947,72 +1023,85 @@ const Scena = (() => {
     }
   }
 
+  // Každý člen se kreslí v místních souřadnicích: nohy v počátku, hlava ke středu stropu.
   function kresliPrelet(R) {
     const p = S.prelet;
     if (!p) return;
-    const zrc = p.smer < 0, f = R.pocetUderu % 2;
-    if (p.typ === 'kapri') {
-      for (const c of p.clenove) {
+    const zrc = p.smer > 0, f = R.pocetUderu % 2, vpred = -p.smer;
+    p.clenove.forEach((c, i) => naDrazeKresli(polohaClena(p, c), () => {
+      if (p.typ === 'kapri') {
         const vlnka = Math.round(Math.sin(t * 2 + c.ph) * 2);
-        kresliSprite(KAPR[(f + (c.ph > 3 ? 1 : 0)) % 2], p.x + p.smer * c.dx - 10, p.y + c.dy + vlnka, 1, zrc);
-      }
-    } else if (p.typ === 'kralove') {
-      // Kometa vede: hlava vpředu nad cestou, ohon se táhne dozadu nad krále.
-      kresliKometu(Math.round(p.x + p.smer * 8), p.y - 26, p.smer);
-      // Králové za ní, nohy střídají do rytmu.
-      p.clenove.forEach((c, i) => kresliSprite(KRALOVE[i][(f + i) % 2], p.x + p.smer * c.dx - 7, p.y, 2, zrc));   // dvojnásobná velikost
-    } else if (p.typ === 'lodicky') {
-      p.clenove.forEach((c, i) => {
-        const x = Math.round(p.x + p.smer * c.dx - 4), y = p.y + c.dy + Math.round(Math.sin(t * 1.5 + c.ph) * 1.5);
-        kresliSprite(LODICKA, x, y);
+        kresliSprite(KAPR[(f + (c.ph > 3 ? 1 : 0)) % 2], -10, -12 + vlnka, 1, zrc);
+      } else if (p.typ === 'kralove') {
+        // kometa vede: hlava vpředu nad cestou, ohon se táhne dozadu nad krále
+        if (i === 0) kresliKometu(vpred * 14, -40, vpred);
+        kresliSprite(KRALOVE[i][(f + i) % 2], -7, -22, 2, zrc);
+      } else if (p.typ === 'kolednici') {
+        if (i === 0) {
+          // první nese hvězdu na tyči, na dobu se zatočí
+          ctx.fillStyle = C.hneda; ctx.fillRect(vpred * 8, -38, 1, 20);
+          kresliSprite(BETLEMSKA, vpred * 8 - (BETLEMSKA.w >> 1), -38 - (BETLEMSKA.h >> 1) - Math.round(S.puls * 2));
+        }
+        kresliSprite(KOLEDNICI[i][(f + i) % 2], -8, -24, 2, zrc);
+      } else if (p.typ === 'bezkar') {
+        kresliSprite(BEZKAR[(f + i) % 2], -12, -28, 2, zrc);
+      } else if (p.typ === 'andel') {
+        kresliStuhu(-vpred * 22, -30, vpred);
+        kresliSprite(ANDEL[f], -18, -26 - Math.round(Math.sin(t * 2) * 2), 2, zrc);
+      } else if (p.typ === 'lodicky') {
+        const y = -5 + Math.round(Math.sin(t * 1.5 + c.ph) * 1.5);
+        kresliSprite(LODICKA, -4, y);
         // plamínek: na dobu vyšlehne
         const vys = 1 + ((i + R.pocetUderu) % 2 === 0 && S.puls > 0.4 ? 1 : 0);
-        ctx.fillStyle = C.zluta; ctx.fillRect(x + 4, y - 1 - vys, 1, vys);
-        ctx.fillStyle = C.oranz; ctx.fillRect(x + 4 + (snimek >> 3) % 2, y - 2 - vys, 1, 1);
-        if (S.puls > 0.3) {
-          ctx.fillStyle = TLUM.zluta;
-          ctx.fillRect(x + 2, y - 2 - vys, 1, 1); ctx.fillRect(x + 6, y - 2 - vys, 1, 1);
+        ctx.fillStyle = C.zluta; ctx.fillRect(0, y - 1 - vys, 1, vys);
+        ctx.fillStyle = C.oranz; ctx.fillRect((snimek >> 3) % 2, y - 2 - vys, 1, 1);
+      } else if (p.typ === 'strevic') {
+        const poloha = R.pocetUderu % 4;
+        kresliSprite(STREVIC[poloha >> 1], -6, -6, 1, (poloha & 1) === 1);
+      } else if (p.typ === 'rizky') {
+        kresliSprite(RIZEK, -7, -12 - poskok(i, R), 1, zrc);
+      } else {
+        // Ježíšek: zlaté světýlko a pod ním zvoneček, který cinká na dobu.
+        const y = -14 + Math.round(Math.sin(p.usel * 6) * 4), r = 3 + Math.round(S.puls * 2);
+        ctx.fillStyle = C.zlato;
+        for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+          const d = dx * dx + dy * dy;
+          if (d <= r * r && (d <= 4 || ((dx + dy + snimek) & 1))) ctx.fillRect(dx, y + dy, 1, 1);
         }
-      });
-    } else if (p.typ === 'strevic') {
-      const prubeh = p.smer > 0 ? (p.x + 20) / (W + 40) : (W + 20 - p.x) / (W + 40);
-      const y = p.y - Math.sin(Math.max(0, Math.min(1, prubeh)) * Math.PI) * H * 0.55;
-      const poloha = R.pocetUderu % 4;
-      kresliSprite(STREVIC[poloha >> 1], p.x - 6, y, 1, (poloha & 1) === 1);
-    } else if (p.typ === 'rizky') {
-      p.clenove.forEach((c, i) => {
-        const skok = poskok(i, R);
-        kresliSprite(RIZEK, p.x + p.smer * c.dx - 7, p.y + c.dy - skok, 1, zrc);
-      });
-    } else {
-      // Ježíšek: zlaté světýlko a pod ním zvoneček, který cinká na dobu.
-      const x = Math.round(p.x), y = Math.round(jeziskY(p));
-      const r = 3 + Math.round(S.puls * 2);
-      ctx.fillStyle = C.zlato;
-      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-        const d = dx * dx + dy * dy;
-        if (d <= r * r && (d <= 4 || ((x + dx + y + dy) & 1))) ctx.fillRect(x + dx, y + dy, 1, 1);
+        ctx.fillStyle = C.bila; ctx.fillRect(-1, y - 1, 3, 3);
+        kresliSprite(ZVONEK, -4, y + 6);
+        const srdce = Math.round(Math.sin(R.faze * Math.PI * 2) * 2 * Math.max(0.3, S.puls));
+        ctx.fillStyle = C.hneda; ctx.fillRect(srdce, y + 14, 1, 2);
       }
-      ctx.fillStyle = C.bila;
-      ctx.fillRect(x - 1, y - 1, 3, 3);
-      const zx = x - 4, zy = y + 6;
-      kresliSprite(ZVONEK, zx, zy);
-      const srdce = Math.round(Math.sin(R.faze * Math.PI * 2) * 2 * Math.max(0.3, S.puls));
-      ctx.fillStyle = C.hneda;
-      ctx.fillRect(zx + 4 + srdce, zy + 8, 1, 2);
+    }));
+  }
+
+  // Stuha za andělem s nápisem NARODIL SE!, vlní se; písmo se nezrcadlí.
+  function kresliStuhu(x0, y0, vpred) {
+    const sirka = VZKAZ.length * 4 + 3;
+    const zacatek = vpred > 0 ? x0 - sirka : x0;
+    for (let x = 0; x < sirka; x++) {
+      const vlna = Math.round(Math.sin(x * 0.25 - t * 4) * 2);
+      ctx.fillStyle = C.zluta; ctx.fillRect(zacatek + x, y0 + vlna, 1, 7);
+      ctx.fillStyle = C.zlato; ctx.fillRect(zacatek + x, y0 + vlna + 7, 1, 1);
+      const zn = PISMO[VZKAZ[(x - 2) >> 2]], sl = (x - 2) & 3;
+      if (x < 2 || !zn || sl === 3) continue;
+      ctx.fillStyle = C.cervena;
+      for (let r = 0; r < 5; r++) if (zn[r * 3 + sl] === '1') ctx.fillRect(zacatek + x, y0 + vlna + 1 + r, 1, 1);
     }
   }
 
-  // Jmelí visí od horního okraje a pohupuje se.
+  // Jmelí visí od všech okrajů ke středu a pohupuje se.
   function kresliJmeli() {
     jmeli.forEach((j, i) => {
-      const kyv = Math.round(Math.sin(t * 1.5 + i) * 1 + S.puls * (i ? -1 : 1));
+      const kyv = Math.round(Math.sin(t * 1.5 + i) * 1 + S.puls * (i % 2 ? -1 : 1));
+      ctx.save(); ctx.translate(j.x, j.y); ctx.rotate(j.u);
       ctx.fillStyle = C.hneda;
-      for (let y = 0; y < j.delka; y++) ctx.fillRect(j.x + (y > j.delka / 2 ? kyv : 0), y, 1, 1);
-      kresliSprite(JMELI, j.x - 7 + kyv, j.delka);
+      for (let y = 0; y < j.delka; y++) ctx.fillRect(y > j.delka / 2 ? kyv : 0, y, 1, 1);
+      kresliSprite(JMELI, -7 + kyv, j.delka);
+      ctx.restore();
     });
   }
-
   function kresliRet(R) {
     ctx.drawImage(retPlatno, 0, 0);
     const vzor = Math.floor(R.pocetUderu / 16) % 3, u = R.pocetUderu;
@@ -1044,12 +1133,12 @@ const Scena = (() => {
     snimek++;
     kresliPozadi(R);
     kresliHvezdy();
+    ctx.drawImage(zavejPlatno, 0, 0);
     kresliKour();
     kresliStred(R);
     kresliPernicky(R);
     kresliSnih();
     kresliNoty();
-    kresliBarborky();
     kresliSypani(R);
     kresliOlovo();
     kresliPrelet(R);
@@ -1066,7 +1155,7 @@ const Scena = (() => {
     if (olovo) while (!S.olovo) liOlovo();
     if (prelet && DOB_PRELETU[prelet]) {
       vypustPrelet(R, prelet);
-      S.prelet.x = W * 0.3 * (S.prelet.smer > 0 ? 1 : 2.3);
+      S.prelet.usel = 1.2;   // rovnou kus cesty, ať je průvod vidět
     }
   }
 
