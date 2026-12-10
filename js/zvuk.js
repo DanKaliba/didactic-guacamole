@@ -17,7 +17,7 @@ const Zvuk = (() => {
 
   const R = {
     zdroj: 'demo', bpm: 120, faze: 0, uder: false, pocetUderu: 0,
-    energie: 0, nastup: false, sila: 0, jistota: 0, ticho: false,
+    energie: 0, nastup: false, sila: 0, ticho: false,
   };
   let tichoCas = 0, jeTicho = false, casovaData = null;
   let hlukDb = -90;          // hluk pozadí (v místnosti s mikrofonem)
@@ -200,8 +200,8 @@ const Zvuk = (() => {
     const a = ac[nejLag - 1], b = ac[nejLag], c = ac[nejLag + 1];
     const posun = (a - 2 * b + c) !== 0 ? clamp(0.5 * (a - c) / (a - 2 * b + c), -0.5, 0.5) : 0;
     const nove = clamp(60 / ((nejLag + posun) * VZOREK), MIN_BPM, MAX_BPM);
-    R.jistota = clamp(b / c0);
-    if (R.jistota < 0.1 || rucneDo > 0) return;
+    const jistota = b / c0;
+    if (jistota < 0.1 || rucneDo > 0) return;
 
     if (Math.abs(nove - R.bpm) / R.bpm < 0.05) {
       R.bpm += (nove - R.bpm) * 0.3;

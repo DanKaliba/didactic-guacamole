@@ -352,6 +352,12 @@ const Scena = (() => {
   const nastaveni = { zablesky: 0.6 };
   const nahoda = (a, b) => a + Math.random() * (b - a);
   const vyber = pole => pole[Math.floor(Math.random() * pole.length)];
+  // Částice: max se odvodí ze zivot; strop počtu, ať rychlá hudba nezahltí snímek.
+  const castice = c => { if (S.castice.length < 600) { c.max = c.zivot; S.castice.push(c); } };
+  // Smaže mrtvé prvky na místě (bez nového pole každý snímek).
+  const promaz = (pole, ziva) => { let j = 0; for (const x of pole) if (ziva(x)) pole[j++] = x; pole.length = j; };
+  // Poskok na dobu: střídavě sudé a liché prvky.
+  const poskok = (i, R) => (i + R.pocetUderu) % 2 === 0 ? Math.round(S.puls * 3) : 0;
 
   function init(platno) {
     cv = platno;
@@ -367,6 +373,7 @@ const Scena = (() => {
     W = Math.max(160, Math.round(H * pomer / 2) * 2);
     if (cv.width === W && cv.height === H && lvl) return;
     cv.width = W; cv.height = H;
+    ctx.imageSmoothingEnabled = false;   // zvětšené sprity bez rozmazání (změna velikosti ho resetuje)
     obr = ctx.createImageData(W, H);
     buf = new Uint32Array(obr.data.buffer);
     lvl = new Float32Array(W * H); vzd = new Float32Array(W * H); bay = new Float32Array(W * H);
@@ -433,7 +440,7 @@ const Scena = (() => {
       else if (b.plnoOd < 0) b.plnoOd = R.pocetUderu;
       else if (R.pocetUderu - b.plnoOd >= 16) {
         for (const p of b.pupeny) {
-          S.castice.push({ x: p.x, y: p.y, vx: nahoda(-6, 6), vy: nahoda(2, 10), g: 6, zivot: 2, max: 2, barva: vyber(['bila', 'ruzova']) });
+          castice({ x: p.x, y: p.y, vx: nahoda(-6, 6), vy: nahoda(2, 10), g: 6, zivot: 2, barva: vyber(['bila', 'ruzova']) });
           p.kvet = 0;
         }
         b.plnoOd = -1;
@@ -465,7 +472,7 @@ const Scena = (() => {
 
   function pohniSypani(dt) {
     for (const c of S.sypani) { c.y += c.vy * dt; c.x += Math.sin(t * 2 + c.ph) * 6 * dt; }
-    S.sypani = S.sypani.filter(c => c.y < H + 10);
+    promaz(S.sypani, c => c.y < H + 10);
   }
 
   function kresliSypani(R) {
@@ -523,6 +530,7 @@ const Scena = (() => {
     for (const h of S.hvezdy) h.blesk = Math.max(0, h.blesk - dt * 3);
     pohniSnih(dt, R);
     pohniPernicky(dt, R);
+    for (const b of S.barborky) for (const p of b.pupeny) if (p.kvet > 0 && p.kvet < 1) p.kvet = Math.min(1, p.kvet + dt * 2);
     pohniKour(dt, R);
     pohniNoty(dt);
     pohniCastice(dt);
@@ -533,8 +541,8 @@ const Scena = (() => {
       // pára z polévky: stoupá pořád, na dobu se vyvalí víc
       const davka = (Math.random() < dt * 6 ? 1 : 0) + (R.uder ? 5 : 0);
       for (let i = 0; i < davka; i++) {
-        S.castice.push({ x: W / 2 + nahoda(-24, 24), y: H / 2 - 14, vx: nahoda(-3, 3), vy: nahoda(-16, -8), g: -2,
-          zivot: 1.6, max: 1.6, barva: vyber(['bila', 'sedobila']) });
+        castice({ x: W / 2 + nahoda(-24, 24), y: H / 2 - 14, vx: nahoda(-3, 3), vy: nahoda(-16, -8), g: -2,
+          zivot: 1.6, barva: vyber(['bila', 'sedobila']) });
       }
     }
   }
@@ -562,7 +570,7 @@ const Scena = (() => {
       if (o.kapkaY >= o.y) {
         for (let k = 0; k < 14; k++) {
           const a = nahoda(0, Math.PI * 2), v = nahoda(15, 35);
-          S.castice.push({ x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0, zivot: 0.4, max: 0.4, barva: 'bila', jiskra: true });
+          castice({ x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0, zivot: 0.4, barva: 'bila', jiskra: true });
         }
       }
     } else {
@@ -599,8 +607,8 @@ const Scena = (() => {
     barborkyNaDobu(R);
     // pocukrované cukroví na dobu opráší cukr
     for (const p of S.pernicky) if (p.s.cukr) {
-      for (let i = 0; i < 2; i++) S.castice.push({ x: p.x + nahoda(1, p.s.w - 1), y: p.y + p.s.h, vx: nahoda(-3, 3), vy: nahoda(4, 10),
-        g: 10, zivot: 0.8, max: 0.8, barva: 'bila' });
+      for (let i = 0; i < 2; i++) castice({ x: p.x + nahoda(1, p.s.w - 1), y: p.y + p.s.h, vx: nahoda(-3, 3), vy: nahoda(4, 10),
+        g: 10, zivot: 0.8, barva: 'bila' });
     }
     if (R.pocetUderu % 64 === 48 && R.energie > 0.3) nasypCukrovi();
     if (S.kolotoc && --S.kolotoc.dob <= 0) {
@@ -631,7 +639,6 @@ const Scena = (() => {
   // Perníčky se odráží od okrajů a od středu, aby nezakryly jablko nebo betlém.
   const veStredu = p => Math.abs(p.x + p.s.w / 2 - W / 2) < 46 && Math.abs(p.y + p.s.h / 2 - H / 2) < 48;
   function pohniPernicky(dt, R) {
-    for (const b of S.barborky) for (const p of b.pupeny) if (p.kvet > 0 && p.kvet < 1) p.kvet = Math.min(1, p.kvet + dt * 2);
     const k = S.kolotoc;
     if (k) {
       if (!R.ticho) k.uhel += dt * R.bpm / 60 * Math.PI * 2 / 16;   // otočka za 16 dob
@@ -668,7 +675,7 @@ const Scena = (() => {
       k.y += k.vy * dt;
       k.x += (k.vx + Math.sin(t * 1.3 + k.ph) * 4) * dt;
     }
-    S.kour = S.kour.filter(k => k.zivot < k.max);
+    promaz(S.kour, k => k.zivot < k.max);
   }
 
   // Noty z Rybovky vyletují od okraje na nástupy.
@@ -678,7 +685,7 @@ const Scena = (() => {
 
   function pohniNoty(dt) {
     for (const n of S.noty) { n.zivot += dt; n.y += n.vy * dt; n.x += Math.sin(t * 3 + n.ph) * 10 * dt; }
-    S.noty = S.noty.filter(n => n.zivot < n.max);
+    promaz(S.noty, n => n.zivot < n.max);
   }
 
   function pohniCastice(dt) {
@@ -688,17 +695,16 @@ const Scena = (() => {
       c.vx *= 1 - dt * 1.5; c.vy *= 1 - dt * 0.5;
       c.zivot -= dt;
     }
-    S.castice = S.castice.filter(c => c.zivot > 0);
+    promaz(S.castice, c => c.zivot > 0);
   }
 
   // Prskavka: krátké jiskry do všech stran.
   function prskavka() {
-    if (S.castice.length > 500) return;
     const x = nahoda(W * 0.15, W * 0.85), y = nahoda(H * 0.15, H * 0.85);
     const n = Math.round(nahoda(18, 30));
     for (let k = 0; k < n; k++) {
       const a = nahoda(0, Math.PI * 2), v = nahoda(30, 70), z = nahoda(0.3, 0.7);
-      S.castice.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 30, zivot: z, max: z,
+      castice({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 30, zivot: z,
         barva: vyber(['bila', 'zluta', 'zluta', 'oranz']), jiskra: true });
     }
   }
@@ -741,21 +747,21 @@ const Scena = (() => {
     if (p.typ === 'jezisek') {
       const y = jeziskY(p);
       for (let i = 0; i < 3; i++) if (Math.random() < dt * 40) {
-        S.castice.push({ x: za + nahoda(-2, 2), y: y + nahoda(-2, 2), vx: nahoda(-6, 6), vy: nahoda(-4, 8), g: 8,
-          zivot: 1, max: 1, barva: vyber(['zlato', 'zluta', 'bila']) });
+        castice({ x: za + nahoda(-2, 2), y: y + nahoda(-2, 2), vx: nahoda(-6, 6), vy: nahoda(-4, 8), g: 8,
+          zivot: 1, barva: vyber(['zlato', 'zluta', 'bila']) });
       }
     } else if (p.typ === 'kapri') {
       for (const c of p.clenove) if (Math.random() < dt * 2) {
-        S.castice.push({ x: p.x + p.smer * (c.dx + 20), y: p.y + c.dy + 3, vx: nahoda(-2, 2), vy: nahoda(-10, -6), g: -3,
-          zivot: 1.5, max: 1.5, barva: 'modra', bublina: true });
+        castice({ x: p.x + p.smer * (c.dx + 20), y: p.y + c.dy + 3, vx: nahoda(-2, 2), vy: nahoda(-10, -6), g: -3,
+          zivot: 1.5, barva: 'modra', bublina: true });
       }
     } else if (p.typ === 'kralove') {
       if (Math.random() < dt * 20) {
-        S.castice.push({ x: za, y: p.y - 22 + nahoda(-1, 1), vx: nahoda(-3, 3), vy: nahoda(-2, 4), g: 4,
-          zivot: 1.2, max: 1.2, barva: vyber(['zluta', 'bila']) });
+        castice({ x: za, y: p.y - 22 + nahoda(-1, 1), vx: nahoda(-3, 3), vy: nahoda(-2, 4), g: 4,
+          zivot: 1.2, barva: vyber(['zluta', 'bila']) });
       }
     } else if (p.typ === 'rizky' && Math.random() < dt * 8) {
-      S.castice.push({ x: za, y: p.y + 6, vx: nahoda(-4, 4), vy: nahoda(0, 6), g: 20, zivot: 0.8, max: 0.8, barva: 'rizekTm' });
+      castice({ x: za, y: p.y + 6, vx: nahoda(-4, 4), vy: nahoda(0, 6), g: 20, zivot: 0.8, barva: 'rizekTm' });
     }
     if (p.x < -120 || p.x > W + 120) S.prelet = null;
   }
@@ -764,12 +770,23 @@ const Scena = (() => {
 
   // ---------------- kreslení ----------------
 
-  function kresliSprite(s, x, y, m = 1, zrcadlo = false) {
-    x = Math.round(x); y = Math.round(y);
-    for (const [px, py, c] of s.px) {
-      ctx.fillStyle = c;
-      ctx.fillRect(x + (zrcadlo ? s.w - 1 - px : px) * m, y + py * m, m, m);
+  // Sprite se při prvním použití předkreslí do malého plátna (zvlášť zrcadlený),
+  // pak je každé kreslení jediný drawImage místo stovek fillRect.
+  function predkresli(s, zrcadlo) {
+    const p = document.createElement('canvas');
+    p.width = s.w; p.height = s.h;
+    const c = p.getContext('2d');
+    for (const [px, py, barva] of s.px) {
+      c.fillStyle = barva;
+      c.fillRect(zrcadlo ? s.w - 1 - px : px, py, 1, 1);
     }
+    return p;
+  }
+
+  function kresliSprite(s, x, y, m = 1, zrcadlo = false) {
+    const klic = zrcadlo ? 'platnoZ' : 'platno';
+    const p = s[klic] || (s[klic] = predkresli(s, zrcadlo));
+    ctx.drawImage(p, Math.round(x), Math.round(y), s.w * m, s.h * m);
   }
 
   function kresliPozadi(R) {
@@ -855,7 +872,7 @@ const Scena = (() => {
   // Perníčky střídavě poskočí na dobu.
   function kresliPernicky(R) {
     S.pernicky.forEach((p, j) => {
-      const skok = (j + R.pocetUderu) % 2 === 0 ? Math.round(S.puls * 3) : 0;
+      const skok = poskok(j, R);
       kresliSprite(p.s, p.x, p.y - skok, 1, Math.sin(t * 0.5 + p.ph) < 0);
     });
   }
@@ -922,7 +939,7 @@ const Scena = (() => {
         // plamínek: na dobu vyšlehne
         const vys = 1 + ((i + R.pocetUderu) % 2 === 0 && S.puls > 0.4 ? 1 : 0);
         ctx.fillStyle = C.zluta; ctx.fillRect(x + 4, y - 1 - vys, 1, vys);
-        ctx.fillStyle = C.oranz; ctx.fillRect(x + 4 + (snimek >> 3) % 2 - 0, y - 2 - vys, 1, 1);
+        ctx.fillStyle = C.oranz; ctx.fillRect(x + 4 + (snimek >> 3) % 2, y - 2 - vys, 1, 1);
         if (S.puls > 0.3) {
           ctx.fillStyle = TLUM.zluta;
           ctx.fillRect(x + 2, y - 2 - vys, 1, 1); ctx.fillRect(x + 6, y - 2 - vys, 1, 1);
@@ -935,7 +952,7 @@ const Scena = (() => {
       kresliSprite(STREVIC[poloha >> 1], p.x - 6, y, 1, (poloha & 1) === 1);
     } else if (p.typ === 'rizky') {
       p.clenove.forEach((c, i) => {
-        const skok = (i + R.pocetUderu) % 2 === 0 ? Math.round(S.puls * 3) : 0;
+        const skok = poskok(i, R);
         kresliSprite(RIZEK, p.x + p.smer * c.dx - 7, p.y + c.dy - skok, 1, zrc);
       });
     } else {
@@ -1012,7 +1029,7 @@ const Scena = (() => {
     kresliRet(R);
   }
 
-  // Ladění: ?prelet=kapri|jezisek|kralove|rizky vypustí přelet doprostřed, ?motiv=0..2 zvolí střed.
+  // Ladění z URL (?test=…): přelet doprostřed, motiv uprostřed, olovo, kolotoč; seznam v README.
   function ladeni({ prelet, motiv, olovo, kolotoc }, R) {
     if (kolotoc) spustKolotoc();
     if (prelet === 'cukrovi') { nasypCukrovi(); S.sypani.forEach(c => { c.y += 60; }); return; }

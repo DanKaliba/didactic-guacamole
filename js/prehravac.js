@@ -70,5 +70,5 @@ const Prehravac = (() => {
     if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo();
   }
 
-  return { rozeber, hraj, prepni, nazev, dalsi: () => player && player.nextVideo() };
+  return { rozeber, hraj, prepni, dalsi: () => player && player.nextVideo() };
 })();

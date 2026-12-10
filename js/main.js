@@ -1,13 +1,13 @@
 'use strict';
 // Spojení: ovládací panel, smyčka snímků, klávesy.
 // ?test=3 odsimuluje 3 s v demu, vykreslí a zastaví se (pro snímky z headless Chromu).
-// K tomu &prelet=kapri|jezisek|kralove|rizky, &motiv=0..2 (jablko, srdce, betlém), &panel.
+// Další parametry (prelet, motiv, olovo, kolotoc, stoji, panel) popisuje README.
 (() => {
   const $ = s => document.querySelector(s);
   const parametry = new URLSearchParams(location.search);
   const stav = $('#stav'), url = $('#url');
   const NAZVY = { demo: 'Demo', mic: 'Mikrofon', tab: 'Zvuk záložky' };
-  let hlaska = '', hlaskaDo = 0, titul = '', hraje = false, necinnost = 0, doStavu = 0;
+  let posledniText = '', hlaska = '', hlaskaDo = 0, titul = '', hraje = false, necinnost = 0, doStavu = 0;
 
   function chyba(text) {
     hlaska = '⚠ ' + text;
@@ -109,9 +109,11 @@
     doStavu = 0.25;
     if (hlaskaDo > 0) { stav.textContent = hlaska; return; }
     stav.classList.remove('chyba');
+    if (document.body.classList.contains('skryto')) return;   // skrytý panel nepřekreslovat
     const sloupky = Math.round(R.energie * 8);
-    stav.textContent = `${NAZVY[R.zdroj]} · ${R.ticho ? 'ticho' : Math.round(R.bpm) + ' BPM'} · ` +
+    const text = `${NAZVY[R.zdroj]} · ${R.ticho ? 'ticho' : Math.round(R.bpm) + ' BPM'} · ` +
       `${'▮'.repeat(sloupky)}${'▯'.repeat(8 - sloupky)}` + (titul ? ` · ♪ ${titul}` : '');
+    if (text !== posledniText) stav.textContent = posledniText = text;
   }
 
   function krok(dt) {
