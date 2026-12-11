@@ -1,7 +1,7 @@
 'use strict';
 // Spojení: ovládací panel, smyčka snímků, klávesy.
 // ?test=3 odsimuluje 3 s v demu, vykreslí a zastaví se (pro snímky z headless Chromu).
-// Další parametry (prelet, motiv, olovo, kolotoc, stoji, panel) popisuje README.
+// Další parametry (prelet, motiv, olovo, kolotoc, sneh, stoji, panel) popisuje README.
 (() => {
   const $ = s => document.querySelector(s);
   const parametry = new URLSearchParams(location.search);
@@ -144,7 +144,7 @@
   if (test > 0) {
     // Až po usazení okna: headless Chrome mění velikost po načtení a to plátno vymaže.
     setTimeout(() => {
-      Scena.ladeni({ prelet: parametry.get('prelet'), motiv: parametry.has('motiv') ? +parametry.get('motiv') : null, olovo: parametry.has('olovo'), kolotoc: parametry.has('kolotoc') }, Zvuk.R);
+      Scena.ladeni({ prelet: parametry.get('prelet'), motiv: parametry.has('motiv') ? +parametry.get('motiv') : null, olovo: parametry.has('olovo'), kolotoc: parametry.has('kolotoc'), sneh: parametry.get('sneh') }, Zvuk.R);
       if (parametry.has('stoji')) Zvuk.nastavPrehravacStoji(true);   // jako pozastavený YouTube
       for (let i = 0; i < test * 60; i++) krok(1 / 60);
       document.body.classList.toggle('skryto', !parametry.has('panel'));
