@@ -28,6 +28,7 @@ const Scena = (() => {
     rohlik: [240, 215, 160], linecke: [235, 196, 130], dzem: [190, 30, 50],
     ul: [205, 150, 70], ulTm: [150, 98, 40], krem: [248, 238, 205],
     cibulak: [40, 80, 180], polevka: [150, 170, 60], hrasek: [100, 130, 40], salat: [240, 225, 170],
+    divok: [128, 90, 62], divokTm: [84, 56, 38], rypak: [214, 168, 150],
   };
   const css = c => `rgb(${c[0]},${c[1]},${c[2]})`;
   const u32 = c => ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
@@ -348,6 +349,34 @@ const Scena = (() => {
     kolednik('zelena', 'fialova', 'buben'), kolednik('oranz', 'modra', 'housle'), kolednik('fialova', 'zelena', 'klarinet'),
   ];
 
+  // Divočáci (koukají doprava, dvě polohy nohou): kanec s klem, bachyně a pruhovaná selata.
+  const divok = (samec, f) => {
+    // dvě dvojice nohou (2 px široké, kopýtka tmavě), v druhé poloze zkřížené
+    const nohy = z => [...'..............'].map((_, x) => (f ? [4, 5, 8, 9] : [2, 3, 10, 11]).includes(x) ? z : '.').join('');
+    return sprite([
+      '..D.D.D.D.....',
+      '.DDDDDDDDDD...',
+      'DBBBBBBBBBBDD.',
+      'DBBBBBBBBBBBBB',
+      'DBBBBBBBBBBEBn',
+      '.BBBBBBBBBBBnn',
+      samec ? '..DBBBBBBBBWnn' : '..DBBBBBBBBBnn',
+      nohy('B'), nohy('D'),
+    ], { B: C.divok, D: C.divokTm, E: C.cerna, n: C.rypak, W: C.bila });
+  };
+  const sele = f => {
+    const nohy = z => [...'..........'].map((_, x) => (f ? [1, 3, 6, 8] : [2, 4, 5, 7]).includes(x) ? z : '.').join('');
+    return sprite([
+      '..BBBBBBB.',
+      '.BsssssBBB',
+      'BBBBBBBBEn',
+      'BsssssBBBn',
+      '.BBBBBBBBn',
+      nohy('B'), nohy('D'),
+    ], { B: C.skorapka, s: C.rohlik, E: C.cerna, n: C.rypak, D: C.divokTm });
+  };
+  const DIVOCI = [divok.bind(null, true), divok.bind(null, false), sele, sele, sele, sele].map(fn => [fn(0), fn(1)]);
+
   // Písmo 3×5 na stuhu za andělem.
   const PISMO = {
     N: '101111111101101', A: '010101111101101', R: '110101110101101', O: '010101101101010',
@@ -383,6 +412,33 @@ const Scena = (() => {
     '....BBBBBBBBBBBBBBBBB....',
   ], { W: C.bila, B: C.cibulak, R: C.rizek, r: C.rizekTm, C: C.citron, S: C.salat, o: C.oranz, g: C.zelena });
 
+  // Vánoční stromek: čtyři patra, na větvích svítí barevná světýlka (L), která se na dobu přepínají.
+  const STROMEK = (() => {
+    const stred = 9;
+    const radek = (pol, znak) => '.'.repeat(stred - pol) + znak.repeat(2 * pol + 1) + '.'.repeat(stred - pol);
+    const radky = [radek(0, 'Y'), radek(1, 'Y'), radek(2, 'Y'), radek(1, 'Y'), radek(0, 'Y')];
+    [[1, 4], [2, 5], [3, 6], [4, 6]].forEach(([od, n], patro) => {
+      for (let r = 0; r < n; r++) {
+        const pol = od + r;
+        const kraj = r === n - 1 ? 'g' : 'G';
+        let ra = radek(pol, 'G');
+        ra = [...ra].map((ch, x) => {
+          if (ch === '.') return ch;
+          const d = Math.abs(x - stred);
+          if (d === pol) return 'g';
+          if (r === n - 1) return d % 2 ? 'g' : 'G';
+          return r > 0 && d < pol - 1 && (x + 2 * r + patro) % 7 === 0 ? 'L' : kraj;
+        }).join('');
+        radky.push(ra);
+      }
+    });
+    for (let r = 0; r < 3; r++) radky.push(radek(1, 'T'));
+    const s = sprite(radky, { G: C.jmeli, g: C.jmeliTm, L: C.jmeliTm, T: C.hneda, Y: C.zlato });
+    s.svetla = [];
+    radky.forEach((ra, y) => [...ra].forEach((ch, x) => { if (ch === 'L') s.svetla.push([x, y]); }));
+    return s;
+  })();
+
   // Uprostřed se střídá po 32 dobách spolu s barvou oblohy.
   // pulz: motiv se na dobu zvětší; hvezda: nad motivem svítí betlémská hvězda s paprsky.
   const STRED = [
@@ -392,6 +448,7 @@ const Scena = (() => {
     { s: VANOCKA, m: 3, pulz: true },
     { s: POLEVKA, m: 3, pulz: true, para: true },
     { s: TALIR, m: 3, pulz: true },
+    { s: STROMEK, m: 3, pulz: true },
   ];
 
   // Tři králové (dary nesou vpředu); dvě polohy nohou.
@@ -875,11 +932,11 @@ const Scena = (() => {
     kralove: { dob: 32, k: 1, mezera: 24, clenu: 3 }, rizky: { dob: 16, k: 0.82, mezera: 18, rozptyl: 0.1 },
     lodicky: { dob: 40, k: 1, mezera: 22, clenu: 4 }, strevic: { dob: 8, k: 1, clenu: 1, konec: 245 },
     bezkar: { dob: 20, k: 1, mezera: 40, clenu: 2 }, andel: { dob: 24, k: 0.92, clenu: 1 },
-    kolednici: { dob: 36, k: 1, mezera: 20, clenu: 5 },
+    kolednici: { dob: 36, k: 1, mezera: 20, clenu: 5 }, divoci: { dob: 36, k: 1, mezera: 30, clenu: 6, rozptyl: 0.04 },
   };
   const OBLOUK_KROKU = 360;
   function vypustPrelet(R, typ = vyber(['kapri', 'kapri', 'jezisek', 'jezisek', 'kralove', 'kralove', 'kolednici', 'kolednici',
-    'andel', 'andel', 'bezkar', 'bezkar', 'lodicky', 'strevic', 'rizky'])) {
+    'andel', 'andel', 'bezkar', 'bezkar', 'divoci', 'divoci', 'lodicky', 'strevic', 'rizky'])) {
     const d = DRAHY[typ];
     const clenu = d.clenu || 1 + Math.floor(Math.random() * 3);
     const smer = Math.random() < 0.5 ? 1 : -1, th0 = nahoda(0, Math.PI * 2);
@@ -943,6 +1000,8 @@ const Scena = (() => {
         if (Math.random() < dt * 3) cast(-vpred * 6, -2, nahoda(-4, 4), nahoda(4, 10), 0.8, 'rizekTm');
       } else if (p.typ === 'bezkar') {
         if (Math.random() < dt * 14) cast(-vpred * 12, -1, -vpred * nahoda(6, 14), nahoda(-8, -2), 0.7, vyber(['bila', 'sedobila']));
+      } else if (p.typ === 'divoci') {
+        if (Math.random() < dt * 5) cast(-vpred * 12, -1, -vpred * nahoda(2, 8), nahoda(-8, -3), 0.6, 'sedobila');
       } else if (p.typ === 'andel') {
         if (Math.random() < dt * 20) cast(vpred * 16, -19, vpred * nahoda(6, 16), nahoda(-4, 4), 0.8, vyber(['zluta', 'zlato']));
       }
@@ -1145,7 +1204,13 @@ const Scena = (() => {
       kresliPaprsky(cx, hy, R);
       kresliSprite(BETLEMSKA, cx - (BETLEMSKA.w >> 1), hy - (BETLEMSKA.h >> 1));
     }
-    kresliSprite(motiv.s, cx - (motiv.s.w * m >> 1), horni, m);
+    const x0 = cx - (motiv.s.w * m >> 1);
+    kresliSprite(motiv.s, x0, horni, m);
+    if (motiv.s.svetla) motiv.s.svetla.forEach(([x, y], j) => {
+      ctx.fillStyle = C[BAREVNE[(j + R.pocetUderu) % BAREVNE.length]];
+      ctx.fillRect(x0 + x * m, horni + y * m, m, m);
+      if (S.puls > 0.4) { ctx.fillStyle = C.bila; ctx.fillRect(x0 + x * m, horni + y * m, 1, 1); }
+    });
   }
 
   // Paprsky hvězdy: délka podle pulzu a hlasitosti, na každou dobu pootočení o 22,5°.
@@ -1234,6 +1299,10 @@ const Scena = (() => {
         kresliSprite(KOLEDNICI[i][R.ticho ? 0 : f], -10, -24, 2, zrc);
       } else if (p.typ === 'bezkar') {
         kresliSprite(BEZKAR[(f + i) % 2], -16, -28, 2, zrc);
+      } else if (p.typ === 'divoci') {
+        // velcí vepředu, selata za nimi poskakují na dobu
+        const sele = i > 1;
+        kresliSprite(DIVOCI[i][(f + i) % 2], sele ? -10 : -14, sele ? -14 - poskok(i, R) : -18, 2, zrc);
       } else if (p.typ === 'andel') {
         kresliStuhu(-vpred * 22, -30, vpred);
         kresliSprite(ANDEL[f], -18, -26 - Math.round(Math.sin(t * 2) * 2), 2, zrc);
