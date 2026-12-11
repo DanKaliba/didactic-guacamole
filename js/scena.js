@@ -239,19 +239,24 @@ const Scena = (() => {
   // Dívka hází střevícem přes rameno (dopadne-li špičkou ke dveřím, do roka se vdá).
   // Poloha 0: ruka nahoře po hodu; 1: ruka dole. Na jedné noze zůstala jen punčocha.
   const DIVKA = [0, 1].map(f => sprite([
-    f ? '..jjj...' : '..jjj..k',
-    f ? '.jkkkj..' : '.jkkkj.k',
-    '.jkkk.j.',
-    '..kkk..j',
-    f ? '.RRRRR..' : '.RRRRRk.',
-    f ? 'RRRRRRk.' : 'RRRRRR..',
-    '.RRRRR..',
-    '.SSSSS..',
-    'SSSSSSS.',
-    'SSSSSSS.',
-    '..k.k...',
-    '..N.b...',
-  ], { j: C.slama, k: C.kuze, R: C.cervena, S: C.cibulak, N: C.cerna, b: C.bila }));
+    '...RRRR....',
+    '..RRRRRR...',
+    '.RRjjjjRR..',
+    '.RjkkkkjR..',
+    f ? '.RkBkkBkR..' : '.RkBkkBkR.k',
+    f ? '.jpkkkkpj..' : '.jpkkkkpjk.',
+    f ? '.jjkkmkjj..' : '.jjkkmkjk..',
+    f ? 'jjWWWWWWjj.' : 'jjWWWWWWk..',
+    'jjWKKKKWjj.',
+    f ? 'jkWKKKKWkj.' : 'jkWKKKKWj..',
+    '.k.KKKK.j..',
+    '..DDDDDD...',
+    '.DDDDDDDD..',
+    'DDDDDDDDDD.',
+    '..k...k....',
+    '..N...b....',
+  ], { R: C.vlasy, j: C.slama, k: C.kuze, B: C.modra, p: C.ruzova, m: C.cervena, W: C.bila, K: C.tmseda,
+    D: C.hneda, N: C.cerna, b: C.bila }));
 
   // Běžkař: dvě polohy (skluz a odpich), jede doprava.
   const BEZKAR_MAPA = { C: C.zelena, k: C.kuze, J: C.cervena, N: C.tmseda, H: C.seda, L: C.hneda };
@@ -1167,7 +1172,7 @@ const Scena = (() => {
     }));
     // dívka stojí tam, odkud střevíc hodila; ruku má nahoře hned po hodu
     if (p.typ === 'strevic') naDrazeKresli(naDraze(p.th0, 1), () =>
-      kresliSprite(DIVKA[p.usel < 0.5 ? 0 : 1], -8, -24, 2, zrc));
+      kresliSprite(DIVKA[p.usel < 40 ? 0 : 1], -11, -32, 2, zrc));
   }
 
   // Stuha za andělem s nápisem NARODIL SE!, vlní se; písmo se nezrcadlí.
