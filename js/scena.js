@@ -316,8 +316,6 @@ const Scena = (() => {
       { 6: '.JJJJJkh..', 7: 'JJJJJJWhW.', 8: '.JJJJJDDD.', 9: '.JJJJJWWW.' }],
     housle: [{ 3: '..kkk...l.', 4: '..kkk..l..', 5: '.SSSSHlk..', 6: '.JJJJHH...' },
       { 3: '..kkk.....', 4: '..kkkl....', 5: '.SSSSHHlk.', 6: '.JJJJHH...' }],
-    tlaci: [{ 6: '.JJJJJkk..', 7: 'JJJJJJ.k..' }, {}],
-    tanec: [{ 1: '..CCC...k.', 2: '.CCCCC.k..', 3: '..kkk.k...' }, { 1: 'k.CCC.....', 2: '.kCCCC....', 3: '..kkk.....' }],
     klarinet: [{ 4: '..kkkQ....', 5: '.SSSSSQ...', 6: '.JJJJJkQ..', 7: 'JJJJJJ.Q..', 8: '.JJJJJ..Q.' }, {}],
   };
   const kolednik = (cepice, kabat, nastroj) => [0, 1].map(f => {
@@ -340,10 +338,35 @@ const Scena = (() => {
     return sprite(radky, { B: C.bila, C: C[cepice], k: C.kuze, S: C.zluta, J: C[kabat], K: C.bila, N: C.tmseda,
       T: C.zluta, W: C.bila, D: C.cervena, h: C.svhneda, H: C.hneda, l: C.seda, Q: C.cerna });
   });
-  // Koledníci bez nástrojů staví sněhuláka (tlačí koule, pak tančí s rukama nahoře).
-  const BARVY_DETI = [['cervena', 'zelena'], ['modra', 'cervena'], ['zelena', 'fialova']];
-  const DETI_TLACI = BARVY_DETI.map(([c, k]) => kolednik(c, k, 'tlaci'));
-  const DETI_TANEC = BARVY_DETI.map(([c, k]) => kolednik(c, k, 'tanec'));
+  // Daník a Ája (sprity ze hry na svatební stránce, vzhled se nemění): staví sněhuláka.
+  // Koukají doprava; polohy nohou: stoji, krok1, krok2, skok.
+  const BARVY_OSOB = { k: '#1B1B1B', s: '#F4C9A3', w: '#FFFFFF', o: '#E8862A', O: '#B65D14', p: '#F4A6C0', r: '#D7262E',
+    R: '#8E1218', b: '#3B2614', B: '#2A1A0E', c: '#2F6FD6', C: '#1D4796', v: '#D23B2E', j: '#4A4F57', n: '#C9962A' };
+  const POLOHY = ['stoji', 'krok1', 'krok2', 'skok'];
+  const DANIK = (() => {
+    const horni = ['..bbbbbb..', '.bbbbbbbb.', '.bssssssb.', '.bkkskksb.', '.BssssssB.', '.BBswwsBB.', '..BBBBBB..', '...BBBB...',
+      '..vccccv..', '.vccccccv.', '.vcccCccv.', '.vccccccv.', '.sccccccs.'];
+    const nohy = {
+      stoji: ['..jjjjjj..', '..jj..jj..', '..jj..jj..', '..jj..jj..', '..nnn.nnn.'],
+      krok1: ['..jjjjjj..', '.jj....jj.', '.jj....jj.', '.jj....jj.', 'nnn....nnn'],
+      krok2: ['...jjjj...', '...jjjj...', '...jjjj...', '...jjjj...', '...nnnnn..'],
+      skok: ['..jjjjjj..', '.jj....jj.', 'nn.....jj.', '.......nn.', '..........'],
+    };
+    return POLOHY.map(f => sprite(horni.concat(nohy[f]), BARVY_OSOB));
+  })();
+  const AJA = (() => {
+    const hlava = ['....oo....', '...oOOo...', '....oo....', '..oooooo..', '.oooooooo.', '.osssssso.', '.ssskssks.', '.ssssssss.',
+      '..sssRss..', '....pp....', '..rrrrrr..'];
+    const telo = ['.krrrrrrk.', '.rrrrrrrr.', 'rrrrrrrrrr'];
+    const dole = {
+      stoji: telo.concat(['...k..k...', '..kk.kk...']),
+      krok1: telo.concat(['..k....k..', '.kk....kk.']),
+      krok2: telo.concat(['....kk....', '...kkk....']),
+      skok: ['krrrrrrrrk', 'rrrrrrrrrr', 'RrrrrrrrrR', '..k....k..', '.k......k.'],
+    };
+    return POLOHY.map(f => sprite(hlava.concat(dole[f]), BARVY_OSOB));
+  })();
+  const OSOBY = [DANIK, AJA];
   const KOLEDNICI = [
     kolednik('cervena', 'zelena', 'zpevnik'), kolednik('modra', 'cervena', 'trubka'),
     kolednik('zelena', 'fialova', 'buben'), kolednik('oranz', 'modra', 'housle'), kolednik('fialova', 'zelena', 'klarinet'),
@@ -1016,11 +1039,13 @@ const Scena = (() => {
     const kde = p.typ === 'andel' ? doSveta(o, -p.smer * 16, -19) : doSveta(o, 0, -26);
     if (S.noty.length < 20) vypustNotu(kde.x, kde.y);
   }
-  // ---- Sněhulák: tři děti skutálejí koule, postaví ho a pak všichni čtyři tančí. ----
+  // ---- Sněhulák: Daník s Ájou skutálejí koule, postaví ho a pak všichni tři tančí. ----
   // Postup se počítá v dobách a v tichu stojí. Kolo trvá 64 dob, pak se staví jinde.
   // Staví se nahoře nebo dole na prstenci, kde je dráha skoro rovná (koule leží na zemi).
-  const KOULE = [{ r: 7, od: -70, k: 0 }, { r: 5, od: -55, k: -16 }, { r: 4, od: 62, k: 16 }];
-  const STOJI_DETI = [-26, -42, 28];
+  // Daník valí velkou kouli zleva, Ája zprava nejdřív prostřední (do 8. doby) a pak hlavu (9.–16.).
+  // a–z: kdy koule roste; Ája mezitím přeběhne k hlavě.
+  const KOULE = [{ r: 9, od: -70, k: 0, a: 0, z: 16 }, { r: 6, od: 70, k: 24, a: 0, z: 8 }, { r: 5, od: 70, k: 34, a: 9, z: 16 }];
+  const STOJI_OSOBY = [-30, 30];
   const DOB_SNEHULAKA = 64;
   const mezi = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
   const hladce = x => x * x * (3 - 2 * x);
@@ -1048,8 +1073,10 @@ const Scena = (() => {
     const b = s.b, f = Math.floor(b) % 2, tanec = b >= 24 && b < 40;
     naDrazeKresli(naDraze(s.th, 1), () => {
       // koule: kutálejí se (0–16 dob) a rostou, pak se zvedají na sebe (16–22)
-      const ku = hladce(mezi(b, 0, 16));
-      const [k0, k1, k2] = KOULE.map(k => ({ r: Math.round(2 + (k.r - 2) * ku), x: Math.round(k.od + (k.k - k.od) * ku) }));
+      const [k0, k1, k2] = KOULE.map(k => {
+        const u = hladce(mezi(b, k.a, k.z));
+        return { r: Math.round(2 + (k.r - 2) * u), x: Math.round(k.od + (k.k - k.od) * u) };
+      });
       const skok = tanec ? Math.round(S.puls * 3) : 0;
       k0.y = -k0.r - skok;
       const zvedni = (k, t, cilY) => {
@@ -1060,7 +1087,7 @@ const Scena = (() => {
       k1.y = -k1.r; k2.y = -k2.r;
       zvedni(k1, mezi(b, 16, 19), -2 * k0.r - k1.r + 2 - skok);
       zvedni(k2, mezi(b, 19, 22), -2 * k0.r - 2 * k1.r - k2.r + 4 - skok);
-      [k0, k1, k2].forEach(k => kresliKouli(k.x, k.y, k.r));
+      [k0, k1, k2].forEach((k, i) => { if (b > KOULE[i].a) kresliKouli(k.x, k.y, k.r); });
 
       // ozdoby: oči, mrkev, šála, cylindr a ruce z větviček (ve tanci mávají)
       if (b >= 22) {
@@ -1078,26 +1105,32 @@ const Scena = (() => {
         }
       }
 
-      // děti: tlačí koule, při stavbě stojí kolem, pak tančí dokola, nakonec odejdou
+      // Daník s Ájou: valí koule, při stavbě stojí kolem, pak tančí dokola, nakonec odejdou
       if (b >= 46) return;
-      [k0, k1, k2].forEach((k, i) => {
-        let x, zrc = false, spr = DETI_TLACI[i][f];
-        const smer = Math.sign(KOULE[i].k - KOULE[i].od);
-        if (b < 16) {
-          x = k.x - smer * (k.r + 7); zrc = smer < 0;
+      const krok = f ? 'krok1' : 'krok2';
+      OSOBY.forEach((osoba, i) => {
+        // místo za koulí, kterou právě valí (Daník vlevo, Ája vpravo)
+        const zaKouli = i === 0 ? k0.x - k0.r - 8 : (b < 9 ? k1.x + k1.r + 8 : k2.x + k2.r + 8);
+        let x, zrc = i === 1, poloha = krok;
+        if (b < 8 || i === 0 && b < 16) {
+          x = zaKouli;
+        } else if (b < 9) {
+          // Ája běží od prostřední koule k hlavě
+          x = (k1.x + k1.r + 8) + (k2.x + k2.r + 8 - k1.x - k1.r - 8) * hladce(b - 8); zrc = false;
+        } else if (b < 16) {
+          x = zaKouli;
         } else if (b < 24) {
-          const start = KOULE[i].k - smer * (KOULE[i].r + 7);
-          x = start + (STOJI_DETI[i] - start) * hladce(mezi(b, 16, 18)); zrc = x > 0;
-          spr = b < 22 ? DETI_TLACI[i][0] : DETI_TANEC[i][0];
+          x = zaKouli + (STOJI_OSOBY[i] - zaKouli) * hladce(mezi(b, 16, 18)); zrc = x > 0;
+          if (b >= 18) poloha = 'stoji';
         } else if (b < 40) {
-          x = Math.round(Math.sin(b * Math.PI / 8 + i * 2.09) * 34);
-          zrc = (Math.floor(b) + i) % 2 === 1;
-          spr = DETI_TANEC[i][(Math.floor(b) + i) % 2];
+          const beat = (Math.floor(b) + i) % 2;
+          x = Math.round(Math.sin(b * Math.PI / 8 + i * Math.PI) * 34);
+          zrc = beat === 1; poloha = beat ? 'stoji' : 'skok';
         } else {
-          x = STOJI_DETI[i] * (1 + (b - 40) * 0.6); zrc = x < 0; spr = DETI_TLACI[i][f];
+          x = STOJI_OSOBY[i] * (1 + (b - 40) * 0.6); zrc = x < 0;
         }
-        const hop = tanec ? poskok(i, R) : 0;
-        kresliSprite(spr, Math.round(x) - 10, -24 - hop, 2, zrc);
+        const spr = osoba[POLOHY.indexOf(poloha)];
+        kresliSprite(spr, Math.round(x) - 10, -spr.h * 2 - (tanec ? poskok(i, R) : 0), 2, zrc);
       });
     });
   }
